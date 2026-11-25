@@ -1,0 +1,595 @@
+{
+  "fps": 30,
+  "eje_vertical": "Y positivo",
+  "ejercicios": {
+    "m01": "Sentadilla profunda",
+    "m02": "Paso sobre un obstáculo",
+    "m03": "Zancada en línea",
+    "m04": "Zancada lateral",
+    "m05": "Sentarse y levantarse",
+    "m06": "Elevación de pierna recta de pie",
+    "m07": "Elevación lateral del brazo",
+    "m08": "Extensión de hombro de pie",
+    "m09": "Rotación interna y externa del hombro",
+    "m10": "Elevación del brazo en el plano escapular"
+  },
+  "articulaciones_en_orden": [
+    "pelvis",
+    "columna",
+    "pecho",
+    "cuello",
+    "cabeza",
+    "punta_cabeza",
+    "clavicula_izq",
+    "hombro_izq",
+    "codo_izq",
+    "mano_izq",
+    "clavicula_der",
+    "hombro_der",
+    "codo_der",
+    "mano_der",
+    "cadera_izq",
+    "rodilla_izq",
+    "tobillo_izq",
+    "punta_pie_izq",
+    "cadera_der",
+    "rodilla_der",
+    "tobillo_der",
+    "punta_pie_der"
+  ],
+  "indices_padres": [
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    2,
+    6,
+    7,
+    8,
+    2,
+    10,
+    11,
+    12,
+    0,
+    14,
+    15,
+    16,
+    0,
+    18,
+    19,
+    20
+  ],
+  "etiquetas": {
+    "0": "referencia",
+    "1": "con desviación"
+  },
+  "senales_en_orden": [
+    "tronco_inclinacion_deg",
+    "tronco_lateral_abs_deg",
+    "pelvis_altura_rel",
+    "pelvis_desplazamiento_horizontal_rel",
+    "pies_separacion_rel",
+    "pies_diferencia_altura_rel",
+    "izq_brazo_elevacion_deg",
+    "izq_brazo_profundidad_rel",
+    "izq_brazo_lateral_rel",
+    "izq_codo_flexion_deg",
+    "izq_antebrazo_vertical_deg",
+    "izq_antebrazo_profundidad_rel",
+    "izq_mano_altura_rel",
+    "izq_cadera_flexion_geom_deg",
+    "izq_rodilla_flexion_deg",
+    "izq_rodilla_altura_rel",
+    "izq_tobillo_altura_rel",
+    "der_brazo_elevacion_deg",
+    "der_brazo_profundidad_rel",
+    "der_brazo_lateral_rel",
+    "der_codo_flexion_deg",
+    "der_antebrazo_vertical_deg",
+    "der_antebrazo_profundidad_rel",
+    "der_mano_altura_rel",
+    "der_cadera_flexion_geom_deg",
+    "der_rodilla_flexion_deg",
+    "der_rodilla_altura_rel",
+    "der_tobillo_altura_rel",
+    "bilateral_min_brazo_elevacion_deg",
+    "bilateral_max_brazo_elevacion_deg",
+    "bilateral_min_brazo_profundidad_rel",
+    "bilateral_max_brazo_profundidad_rel",
+    "bilateral_min_brazo_lateral_rel",
+    "bilateral_max_brazo_lateral_rel",
+    "bilateral_min_codo_flexion_deg",
+    "bilateral_max_codo_flexion_deg",
+    "bilateral_min_antebrazo_vertical_deg",
+    "bilateral_max_antebrazo_vertical_deg",
+    "bilateral_min_antebrazo_profundidad_rel",
+    "bilateral_max_antebrazo_profundidad_rel",
+    "bilateral_min_mano_altura_rel",
+    "bilateral_max_mano_altura_rel",
+    "bilateral_min_cadera_flexion_geom_deg",
+    "bilateral_max_cadera_flexion_geom_deg",
+    "bilateral_min_rodilla_flexion_deg",
+    "bilateral_max_rodilla_flexion_deg",
+    "bilateral_min_rodilla_altura_rel",
+    "bilateral_max_rodilla_altura_rel",
+    "bilateral_min_tobillo_altura_rel",
+    "bilateral_max_tobillo_altura_rel"
+  ],
+  "canales_dtw_por_ejercicio": {
+    "m01": [
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_inclinacion_deg",
+      "pelvis_altura_rel"
+    ],
+    "m02": [
+      "bilateral_max_cadera_flexion_geom_deg",
+      "bilateral_max_rodilla_flexion_deg",
+      "pies_diferencia_altura_rel",
+      "tronco_inclinacion_deg"
+    ],
+    "m03": [
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "pelvis_altura_rel",
+      "tronco_inclinacion_deg"
+    ],
+    "m04": [
+      "bilateral_max_rodilla_flexion_deg",
+      "pies_separacion_rel",
+      "tronco_lateral_abs_deg",
+      "pelvis_altura_rel"
+    ],
+    "m05": [
+      "pelvis_altura_rel",
+      "bilateral_max_rodilla_flexion_deg",
+      "tronco_inclinacion_deg",
+      "bilateral_max_mano_altura_rel"
+    ],
+    "m06": [
+      "bilateral_max_cadera_flexion_geom_deg",
+      "bilateral_max_rodilla_flexion_deg",
+      "pies_diferencia_altura_rel",
+      "tronco_inclinacion_deg"
+    ],
+    "m07": [
+      "bilateral_max_brazo_elevacion_deg",
+      "tronco_lateral_abs_deg",
+      "bilateral_max_codo_flexion_deg"
+    ],
+    "m08": [
+      "bilateral_max_brazo_elevacion_deg",
+      "bilateral_min_brazo_profundidad_rel",
+      "bilateral_max_brazo_profundidad_rel",
+      "tronco_inclinacion_deg"
+    ],
+    "m09": [
+      "bilateral_min_antebrazo_profundidad_rel",
+      "bilateral_max_antebrazo_profundidad_rel",
+      "bilateral_max_antebrazo_vertical_deg",
+      "bilateral_max_codo_flexion_deg"
+    ],
+    "m10": [
+      "bilateral_max_brazo_elevacion_deg",
+      "bilateral_max_brazo_lateral_rel",
+      "bilateral_max_brazo_profundidad_rel",
+      "tronco_inclinacion_deg"
+    ]
+  },
+  "escala_dtw_angulos": "grados divididos por 180",
+  "columnas_modelo_tabular": [
+    "duracion_s",
+    "tronco_inclinacion_deg_min",
+    "tronco_inclinacion_deg_max",
+    "tronco_inclinacion_deg_media",
+    "tronco_inclinacion_deg_rango",
+    "tronco_lateral_abs_deg_min",
+    "tronco_lateral_abs_deg_max",
+    "tronco_lateral_abs_deg_media",
+    "tronco_lateral_abs_deg_rango",
+    "pelvis_altura_rel_min",
+    "pelvis_altura_rel_max",
+    "pelvis_altura_rel_media",
+    "pelvis_altura_rel_rango",
+    "pelvis_desplazamiento_horizontal_rel_min",
+    "pelvis_desplazamiento_horizontal_rel_max",
+    "pelvis_desplazamiento_horizontal_rel_media",
+    "pelvis_desplazamiento_horizontal_rel_rango",
+    "pies_separacion_rel_min",
+    "pies_separacion_rel_max",
+    "pies_separacion_rel_media",
+    "pies_separacion_rel_rango",
+    "pies_diferencia_altura_rel_min",
+    "pies_diferencia_altura_rel_max",
+    "pies_diferencia_altura_rel_media",
+    "pies_diferencia_altura_rel_rango",
+    "izq_brazo_elevacion_deg_min",
+    "izq_brazo_elevacion_deg_max",
+    "izq_brazo_elevacion_deg_media",
+    "izq_brazo_elevacion_deg_rango",
+    "izq_brazo_profundidad_rel_min",
+    "izq_brazo_profundidad_rel_max",
+    "izq_brazo_profundidad_rel_media",
+    "izq_brazo_profundidad_rel_rango",
+    "izq_brazo_lateral_rel_min",
+    "izq_brazo_lateral_rel_max",
+    "izq_brazo_lateral_rel_media",
+    "izq_brazo_lateral_rel_rango",
+    "izq_codo_flexion_deg_min",
+    "izq_codo_flexion_deg_max",
+    "izq_codo_flexion_deg_media",
+    "izq_codo_flexion_deg_rango",
+    "izq_antebrazo_vertical_deg_min",
+    "izq_antebrazo_vertical_deg_max",
+    "izq_antebrazo_vertical_deg_media",
+    "izq_antebrazo_vertical_deg_rango",
+    "izq_antebrazo_profundidad_rel_min",
+    "izq_antebrazo_profundidad_rel_max",
+    "izq_antebrazo_profundidad_rel_media",
+    "izq_antebrazo_profundidad_rel_rango",
+    "izq_mano_altura_rel_min",
+    "izq_mano_altura_rel_max",
+    "izq_mano_altura_rel_media",
+    "izq_mano_altura_rel_rango",
+    "izq_cadera_flexion_geom_deg_min",
+    "izq_cadera_flexion_geom_deg_max",
+    "izq_cadera_flexion_geom_deg_media",
+    "izq_cadera_flexion_geom_deg_rango",
+    "izq_rodilla_flexion_deg_min",
+    "izq_rodilla_flexion_deg_max",
+    "izq_rodilla_flexion_deg_media",
+    "izq_rodilla_flexion_deg_rango",
+    "izq_rodilla_altura_rel_min",
+    "izq_rodilla_altura_rel_max",
+    "izq_rodilla_altura_rel_media",
+    "izq_rodilla_altura_rel_rango",
+    "izq_tobillo_altura_rel_min",
+    "izq_tobillo_altura_rel_max",
+    "izq_tobillo_altura_rel_media",
+    "izq_tobillo_altura_rel_rango",
+    "der_brazo_elevacion_deg_min",
+    "der_brazo_elevacion_deg_max",
+    "der_brazo_elevacion_deg_media",
+    "der_brazo_elevacion_deg_rango",
+    "der_brazo_profundidad_rel_min",
+    "der_brazo_profundidad_rel_max",
+    "der_brazo_profundidad_rel_media",
+    "der_brazo_profundidad_rel_rango",
+    "der_brazo_lateral_rel_min",
+    "der_brazo_lateral_rel_max",
+    "der_brazo_lateral_rel_media",
+    "der_brazo_lateral_rel_rango",
+    "der_codo_flexion_deg_min",
+    "der_codo_flexion_deg_max",
+    "der_codo_flexion_deg_media",
+    "der_codo_flexion_deg_rango",
+    "der_antebrazo_vertical_deg_min",
+    "der_antebrazo_vertical_deg_max",
+    "der_antebrazo_vertical_deg_media",
+    "der_antebrazo_vertical_deg_rango",
+    "der_antebrazo_profundidad_rel_min",
+    "der_antebrazo_profundidad_rel_max",
+    "der_antebrazo_profundidad_rel_media",
+    "der_antebrazo_profundidad_rel_rango",
+    "der_mano_altura_rel_min",
+    "der_mano_altura_rel_max",
+    "der_mano_altura_rel_media",
+    "der_mano_altura_rel_rango",
+    "der_cadera_flexion_geom_deg_min",
+    "der_cadera_flexion_geom_deg_max",
+    "der_cadera_flexion_geom_deg_media",
+    "der_cadera_flexion_geom_deg_rango",
+    "der_rodilla_flexion_deg_min",
+    "der_rodilla_flexion_deg_max",
+    "der_rodilla_flexion_deg_media",
+    "der_rodilla_flexion_deg_rango",
+    "der_rodilla_altura_rel_min",
+    "der_rodilla_altura_rel_max",
+    "der_rodilla_altura_rel_media",
+    "der_rodilla_altura_rel_rango",
+    "der_tobillo_altura_rel_min",
+    "der_tobillo_altura_rel_max",
+    "der_tobillo_altura_rel_media",
+    "der_tobillo_altura_rel_rango",
+    "bilateral_min_brazo_elevacion_deg_min",
+    "bilateral_min_brazo_elevacion_deg_max",
+    "bilateral_min_brazo_elevacion_deg_media",
+    "bilateral_min_brazo_elevacion_deg_rango",
+    "bilateral_max_brazo_elevacion_deg_min",
+    "bilateral_max_brazo_elevacion_deg_max",
+    "bilateral_max_brazo_elevacion_deg_media",
+    "bilateral_max_brazo_elevacion_deg_rango",
+    "bilateral_min_brazo_profundidad_rel_min",
+    "bilateral_min_brazo_profundidad_rel_max",
+    "bilateral_min_brazo_profundidad_rel_media",
+    "bilateral_min_brazo_profundidad_rel_rango",
+    "bilateral_max_brazo_profundidad_rel_min",
+    "bilateral_max_brazo_profundidad_rel_max",
+    "bilateral_max_brazo_profundidad_rel_media",
+    "bilateral_max_brazo_profundidad_rel_rango",
+    "bilateral_min_brazo_lateral_rel_min",
+    "bilateral_min_brazo_lateral_rel_max",
+    "bilateral_min_brazo_lateral_rel_media",
+    "bilateral_min_brazo_lateral_rel_rango",
+    "bilateral_max_brazo_lateral_rel_min",
+    "bilateral_max_brazo_lateral_rel_max",
+    "bilateral_max_brazo_lateral_rel_media",
+    "bilateral_max_brazo_lateral_rel_rango",
+    "bilateral_min_codo_flexion_deg_min",
+    "bilateral_min_codo_flexion_deg_max",
+    "bilateral_min_codo_flexion_deg_media",
+    "bilateral_min_codo_flexion_deg_rango",
+    "bilateral_max_codo_flexion_deg_min",
+    "bilateral_max_codo_flexion_deg_max",
+    "bilateral_max_codo_flexion_deg_media",
+    "bilateral_max_codo_flexion_deg_rango",
+    "bilateral_min_antebrazo_vertical_deg_min",
+    "bilateral_min_antebrazo_vertical_deg_max",
+    "bilateral_min_antebrazo_vertical_deg_media",
+    "bilateral_min_antebrazo_vertical_deg_rango",
+    "bilateral_max_antebrazo_vertical_deg_min",
+    "bilateral_max_antebrazo_vertical_deg_max",
+    "bilateral_max_antebrazo_vertical_deg_media",
+    "bilateral_max_antebrazo_vertical_deg_rango",
+    "bilateral_min_antebrazo_profundidad_rel_min",
+    "bilateral_min_antebrazo_profundidad_rel_max",
+    "bilateral_min_antebrazo_profundidad_rel_media",
+    "bilateral_min_antebrazo_profundidad_rel_rango",
+    "bilateral_max_antebrazo_profundidad_rel_min",
+    "bilateral_max_antebrazo_profundidad_rel_max",
+    "bilateral_max_antebrazo_profundidad_rel_media",
+    "bilateral_max_antebrazo_profundidad_rel_rango",
+    "bilateral_min_mano_altura_rel_min",
+    "bilateral_min_mano_altura_rel_max",
+    "bilateral_min_mano_altura_rel_media",
+    "bilateral_min_mano_altura_rel_rango",
+    "bilateral_max_mano_altura_rel_min",
+    "bilateral_max_mano_altura_rel_max",
+    "bilateral_max_mano_altura_rel_media",
+    "bilateral_max_mano_altura_rel_rango",
+    "bilateral_min_cadera_flexion_geom_deg_min",
+    "bilateral_min_cadera_flexion_geom_deg_max",
+    "bilateral_min_cadera_flexion_geom_deg_media",
+    "bilateral_min_cadera_flexion_geom_deg_rango",
+    "bilateral_max_cadera_flexion_geom_deg_min",
+    "bilateral_max_cadera_flexion_geom_deg_max",
+    "bilateral_max_cadera_flexion_geom_deg_media",
+    "bilateral_max_cadera_flexion_geom_deg_rango",
+    "bilateral_min_rodilla_flexion_deg_min",
+    "bilateral_min_rodilla_flexion_deg_max",
+    "bilateral_min_rodilla_flexion_deg_media",
+    "bilateral_min_rodilla_flexion_deg_rango",
+    "bilateral_max_rodilla_flexion_deg_min",
+    "bilateral_max_rodilla_flexion_deg_max",
+    "bilateral_max_rodilla_flexion_deg_media",
+    "bilateral_max_rodilla_flexion_deg_rango",
+    "bilateral_min_rodilla_altura_rel_min",
+    "bilateral_min_rodilla_altura_rel_max",
+    "bilateral_min_rodilla_altura_rel_media",
+    "bilateral_min_rodilla_altura_rel_rango",
+    "bilateral_max_rodilla_altura_rel_min",
+    "bilateral_max_rodilla_altura_rel_max",
+    "bilateral_max_rodilla_altura_rel_media",
+    "bilateral_max_rodilla_altura_rel_rango",
+    "bilateral_min_tobillo_altura_rel_min",
+    "bilateral_min_tobillo_altura_rel_max",
+    "bilateral_min_tobillo_altura_rel_media",
+    "bilateral_min_tobillo_altura_rel_rango",
+    "bilateral_max_tobillo_altura_rel_min",
+    "bilateral_max_tobillo_altura_rel_max",
+    "bilateral_max_tobillo_altura_rel_media",
+    "bilateral_max_tobillo_altura_rel_rango"
+  ],
+  "particion_desarrollo": {
+    "train": [
+      "s02",
+      "s03",
+      "s04",
+      "s05",
+      "s09",
+      "s10"
+    ],
+    "val": [
+      "s01",
+      "s08"
+    ],
+    "test": [
+      "s06",
+      "s07"
+    ]
+  },
+  "rondas_por_participante": [
+    {
+      "ronda": "s01",
+      "train": [
+        "s03",
+        "s04",
+        "s05",
+        "s06",
+        "s07",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s02",
+        "s08"
+      ],
+      "test": [
+        "s01"
+      ]
+    },
+    {
+      "ronda": "s02",
+      "train": [
+        "s01",
+        "s03",
+        "s04",
+        "s05",
+        "s08",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s06",
+        "s07"
+      ],
+      "test": [
+        "s02"
+      ]
+    },
+    {
+      "ronda": "s03",
+      "train": [
+        "s01",
+        "s04",
+        "s05",
+        "s06",
+        "s08",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s02",
+        "s07"
+      ],
+      "test": [
+        "s03"
+      ]
+    },
+    {
+      "ronda": "s04",
+      "train": [
+        "s01",
+        "s02",
+        "s03",
+        "s05",
+        "s06",
+        "s08",
+        "s10"
+      ],
+      "val": [
+        "s07",
+        "s09"
+      ],
+      "test": [
+        "s04"
+      ]
+    },
+    {
+      "ronda": "s05",
+      "train": [
+        "s01",
+        "s02",
+        "s03",
+        "s04",
+        "s07",
+        "s08",
+        "s09"
+      ],
+      "val": [
+        "s06",
+        "s10"
+      ],
+      "test": [
+        "s05"
+      ]
+    },
+    {
+      "ronda": "s06",
+      "train": [
+        "s02",
+        "s03",
+        "s04",
+        "s05",
+        "s07",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s01",
+        "s08"
+      ],
+      "test": [
+        "s06"
+      ]
+    },
+    {
+      "ronda": "s07",
+      "train": [
+        "s01",
+        "s03",
+        "s05",
+        "s06",
+        "s08",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s02",
+        "s04"
+      ],
+      "test": [
+        "s07"
+      ]
+    },
+    {
+      "ronda": "s08",
+      "train": [
+        "s02",
+        "s03",
+        "s05",
+        "s06",
+        "s07",
+        "s09",
+        "s10"
+      ],
+      "val": [
+        "s01",
+        "s04"
+      ],
+      "test": [
+        "s08"
+      ]
+    },
+    {
+      "ronda": "s09",
+      "train": [
+        "s01",
+        "s02",
+        "s03",
+        "s04",
+        "s05",
+        "s06",
+        "s10"
+      ],
+      "val": [
+        "s07",
+        "s08"
+      ],
+      "test": [
+        "s09"
+      ]
+    },
+    {
+      "ronda": "s10",
+      "train": [
+        "s01",
+        "s02",
+        "s03",
+        "s05",
+        "s06",
+        "s07",
+        "s08"
+      ],
+      "val": [
+        "s04",
+        "s09"
+      ],
+      "test": [
+        "s10"
+      ]
+    }
+  ]
+}
