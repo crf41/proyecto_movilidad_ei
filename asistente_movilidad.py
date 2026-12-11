@@ -321,6 +321,18 @@ class AsistenteMovilidad:
         self._observadas = []
         self._pose = None
         self._hubo_aviso = False
+        self._lado_brazo = None
+        self._elevacion_maxima = 0.
+        self._brazo_bajando = False
+        self._brazo_terminado = False
+        if codigo == "m07":
+            # Para la webcam, el tiempo de espera al inicio no indica en qué fase está el brazo.
+            referencia = np.max(self.modelo["feedback"]["centro"], axis=1)
+            n = len(referencia)
+            self._reposo_brazo = float(np.quantile(referencia, .10))
+            self._recorrido_brazo = max(30., float(referencia.max()) - self._reposo_brazo)
+            sobre_pico = np.flatnonzero(referencia >= referencia.max() - .05 * self._recorrido_brazo)
+            self._fase_pico_brazo = float(np.clip(np.median(sobre_pico) / (n - 1), .35, .65))
 
     def _exigir_repeticion(self):
         if self.codigo is None:
@@ -352,6 +364,40 @@ class AsistenteMovilidad:
             return None
         return int(opciones[mejor])
 
+    def _fase_elevacion_lateral(self, senales):
+        elevaciones = {
+            "izq": float(valor_senal(senales, BRAZO_IZQ)),
+            "der": float(valor_senal(senales, BRAZO_DER)),
+        }
+        elegibles = [lado for lado, angulo in elevaciones.items() if np.isfinite(angulo)]
+        if self._lado_brazo is not None:
+            elegibles = [lado for lado in elegibles if lado == self._lado_brazo]
+        if not elegibles:
+            return None, "No se ve el brazo. Mantén visibles el hombro y el codo."
+
+        lado = max(elegibles, key=elevaciones.get)
+        elevacion = max(0., elevaciones[lado] - self._reposo_brazo)
+        if self._lado_brazo is None:
+            if elevacion < 15.:
+                return None, "Levanta el brazo hacia el lado."
+            self._lado_brazo = lado
+
+        self._elevacion_maxima = max(self._elevacion_maxima, elevacion)
+        if self._elevacion_maxima - elevacion >= 10.:
+            self._brazo_bajando = True
+        if self._brazo_bajando and elevacion <= 8.:
+            self._brazo_terminado = True
+        if self._brazo_terminado:
+            return None, "Movimiento completado. Pulsa Terminar repetición."
+
+        pico = self._fase_pico_brazo
+        if self._brazo_bajando:
+            progreso = 1. - (1. - pico) * elevacion / self._elevacion_maxima
+        else:
+            progreso = pico * min(1., elevacion / self._recorrido_brazo)
+        fase = round(progreso * (self.modelo["puntos"] - 1))
+        return max(self.fase, fase), None
+
     def actualizar(self, senales, tiempo_s, pose_fiable=True):
         """Recibe señales con la misma definición y unidades del preprocesamiento."""
         self._exigir_repeticion()
@@ -371,9 +417,13 @@ class AsistenteMovilidad:
         if not pose_fiable:
             return self._respuesta_gris("No se ve bien la postura.")
 
-        fase = self._estimar_fase(senales, tiempo_s - self._tiempos[0])
+        mensaje = "Buscando la fase del ejercicio."
+        if self.codigo == "m07":
+            fase, mensaje = self._fase_elevacion_lateral(senales)
+        else:
+            fase = self._estimar_fase(senales, tiempo_s - self._tiempos[0])
         if fase is None:
-            return self._respuesta_gris("Buscando la fase del ejercicio.")
+            return self._respuesta_gris(mensaje)
 
         self.fase = fase
         progreso = fase / (self.modelo["puntos"] - 1)
@@ -384,7 +434,10 @@ class AsistenteMovilidad:
         candidatas = []
         n_validas = 0
         for regla in reglas:
-            valor = float(valor_senal(senales, regla["senal"]))
+            nombre = regla["senal"]
+            if self.codigo == "m07" and nombre == "codo_brazo_elevado_deg":
+                nombre = f"{self._lado_brazo}_codo_flexion_deg"
+            valor = float(valor_senal(senales, nombre))
             if not np.isfinite(valor):
                 continue
             n_validas += 1
@@ -417,9 +470,10 @@ class AsistenteMovilidad:
     def terminar(self):
         """Clasifica la repetición completa si hay señal suficiente."""
         self._exigir_repeticion()
+        sin_elevacion = self.codigo == "m07" and self._lado_brazo is None
         self.codigo = None
         respuesta = {"estado": "sin_evaluar", "distancia": None, "hubo_aviso": self._hubo_aviso}
-        if len(self._tiempos) < MIN_FOTOGRAMAS_VALIDOS:
+        if sin_elevacion or len(self._tiempos) < MIN_FOTOGRAMAS_VALIDOS:
             return respuesta
 
         tiempos = np.asarray(self._tiempos)

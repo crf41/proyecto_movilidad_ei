@@ -184,7 +184,6 @@ class Espejo:
         self.instante_inicio = None
         self.limite = None
         self.ultimo_timestamp = -1
-        self.apto = False
         self.fallos = 0
         self.ultima_respuesta = {}
         self.foto = None
@@ -272,19 +271,20 @@ class Espejo:
             self.video.coords(elemento, evento.width / 2, evento.height / 2)
 
     def mostrar_estado(self, estado, mensaje):
-        etiqueta = {"gris": "En espera", "rojo": "Ajustar postura", "verde": "Continúa"}[estado]
+        gris = "Repetición en curso" if self.estado == "repeticion" else "En espera"
+        etiqueta = {"gris": gris, "rojo": "Ajustar postura", "verde": "Continúa"}[estado]
         self.indicador.configure(text=etiqueta, fg=COLORES[estado])
         self.aviso.configure(text=mensaje)
 
     def sincronizar_botones(self):
         ocupado = self.estado in ("cuenta", "repeticion")
-        disponible = self.estado == "repeticion" or (self.estado == "lista" and self.apto)
+        textos = {"cuenta": "Cancelar inicio", "repeticion": "Terminar repetición"}
         self.ejercicio.configure(state="disabled" if ocupado else "readonly")
         self.campo_tiempo.configure(state="disabled" if ocupado else "normal")
         self.boton_camara.configure(text="Cerrar cámara" if self.camara is not None else "Abrir cámara")
         self.boton_repeticion.configure(
-            text="Terminar repetición" if self.estado == "repeticion" else "Iniciar repetición",
-            state="normal" if disponible else "disabled",
+            text=textos.get(self.estado, "Iniciar repetición"),
+            state="disabled" if self.estado == "apagada" else "normal",
         )
 
     def codigo(self):
@@ -296,7 +296,6 @@ class Espejo:
         return any(nombre.startswith("pelvis_") for nombre in senales)
 
     def cambiar_ejercicio(self, _evento):
-        self.apto = False
         self.fase.set(0)
         self.resultado.configure(text="—", fg=SUAVE)
         self.sincronizar_botones()
@@ -305,6 +304,11 @@ class Espejo:
         if self.camara is not None:
             self.detener_camara()
             self.mostrar_estado("gris", "Cámara cerrada.")
+        else:
+            self.abrir_camara()
+
+    def abrir_camara(self):
+        if self.camara is not None:
             return
 
         if not self.args.pose.is_file():
@@ -344,7 +348,12 @@ class Espejo:
             return None
         if self.estado == "repeticion":
             self.terminar_repeticion()
-        elif self.estado == "lista" and self.apto:
+        elif self.estado == "cuenta":
+            self.estado = "lista"
+            self.video.itemconfigure(self.video_reloj, text="")
+            self.mostrar_estado("gris", "Inicio cancelado.")
+            self.sincronizar_botones()
+        elif self.estado == "lista":
             try:
                 duracion = int(self.segundos.get())
                 if duracion < 0 or duracion > 60:
@@ -420,10 +429,6 @@ class Espejo:
             return
 
         apto = {"pelvis", "pecho"}.issubset(puntos)
-        if apto != self.apto:
-            self.apto = apto
-            self.sincronizar_botones()
-
         cuenta = ""
         if self.estado == "cuenta":
             restante = self.instante_inicio - ahora
@@ -432,8 +437,8 @@ class Espejo:
             elif apto:
                 self.iniciar_repeticion(ahora)
             else:
-                self.estado = "lista"
-                self.sincronizar_botones()
+                cuenta = "En espera"
+                self.mostrar_estado("gris", "Entra en el encuadre con los hombros y las caderas visibles. La repetición empezará automáticamente.")
 
         if self.estado == "repeticion":
             respuesta = self.asistente.actualizar_3d(puntos, ahora, pose_fiable=apto)
@@ -443,9 +448,9 @@ class Espejo:
             if self.limite is not None and ahora >= self.limite:
                 self.terminar_repeticion()
         elif self.estado == "lista":
-            mensaje = "Listo para iniciar. Empieza en la postura inicial."
+            mensaje = "Listo. Pulsa Iniciar repetición."
             if not apto:
-                mensaje = "Encuadra el cuerpo y deja visibles los hombros y las caderas."
+                mensaje = "Puedes pulsar Iniciar repetición y colocarte después en el encuadre."
             self.mostrar_estado("gris", mensaje)
 
         espejo = cv.flip(fotograma, 1)
@@ -476,7 +481,6 @@ class Espejo:
         if self.landmarker is not None:
             self.landmarker.close()
             self.landmarker = None
-        self.apto = False
         self.estado = "apagada"
         self.fase.set(0)
         self.ultima_respuesta = {}
@@ -505,10 +509,11 @@ def main():
 
     raiz = tk.Tk()
     try:
-        Espejo(raiz, args)
+        espejo = Espejo(raiz, args)
     except (OSError, ValueError, KeyError) as error:
         raiz.destroy()
         parser.exit(1, f"No se ha podido cargar el modelo del proyecto: {error}\n")
+    raiz.after_idle(espejo.abrir_camara)
     raiz.mainloop()
 
 
