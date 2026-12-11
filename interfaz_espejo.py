@@ -10,7 +10,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk
 
-from asistente_movilidad import AsistenteMovilidad
+from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto
 
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
@@ -28,6 +28,20 @@ EJERCICIOS = {
     "m09": "Rotación interna y externa del hombro",
     "m10": "Elevación del brazo en el plano escapular",
 }
+
+INSTRUCCIONES = {
+    "m01": "De pie, flexiona las rodillas y baja como en una sentadilla. Mantén el tronco estable y la postura final un instante.",
+    "m02": "De pie, eleva un pie como si pasaras por encima de un obstáculo. Mantén el equilibrio y la postura un instante.",
+    "m03": "Coloca un pie delante del otro y flexiona las rodillas. Mantén el tronco erguido y la zancada un instante.",
+    "m04": "Da un paso lateral y flexiona la rodilla de apoyo. Mantén la postura un instante.",
+    "m05": "Empieza de pie delante de una silla estable. Siéntate lentamente, mantén la postura un instante y vuelve a levantarte.",
+    "m06": "De pie, eleva una pierna hacia delante manteniendo la rodilla extendida. Mantén la postura un instante.",
+    "m07": "De frente a la cámara, eleva un brazo hacia el lado, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
+    "m08": "De pie, lleva un brazo hacia atrás con el codo extendido, sin inclinar el tronco. Mantén la postura un instante.",
+    "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
+    "m10": "De pie, eleva un brazo en diagonal hacia delante, con el codo extendido. Mantén la postura un instante.",
+}
+
 
 ARTICULACIONES_MP = {
     11: "hombro_izq", 12: "hombro_der", 13: "codo_izq", 14: "codo_der",
@@ -156,7 +170,7 @@ def zona_visible(zona, puntos):
 
 def dibujar_esqueleto(fotograma, pixeles, estado, zona, puntos):
     destacados = zona_visible(zona, puntos) if estado == "rojo" else ()
-    color = COLOR_VIDEO["verde" if estado == "verde" else "gris"]
+    color = COLOR_VIDEO[estado]
     for a, b in ENLACES:
         if a in pixeles and b in pixeles:
             cv.line(fotograma, pixeles[a], pixeles[b], color, 3, cv.LINE_AA)
@@ -173,6 +187,7 @@ class Espejo:
         self.ventana = ventana
         self.args = argumentos
         self.asistente = AsistenteMovilidad.desde_json(argumentos.modelo)
+        self.directo = EvaluadorDirecto(self.asistente.modelos)
         self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in self.asistente.modelos]
         if not self.opciones:
             raise ValueError("El modelo de movilidad no contiene ejercicios compatibles.")
@@ -230,17 +245,12 @@ class Espejo:
 
         self.boton_camara = self.boton(lateral, "Abrir cámara", self.conmutar_camara)
         self.boton_camara.pack(fill="x", pady=(0, 5))
-        self.boton_repeticion = self.boton(lateral, "Iniciar repetición", self.conmutar_repeticion, principal=True)
+        self.boton_repeticion = self.boton(lateral, "Listo", self.conmutar_repeticion, principal=True)
         self.boton_repeticion.pack(fill="x")
 
-        self.segundos = tk.StringVar(value="0")
-        tiempo = tk.Frame(lateral, bg=PANEL)
-        tiempo.pack(fill="x", pady=(12, 6))
-        self.texto(tiempo, "Fin automático (s)", 10, SUAVE, PANEL).pack(side="left")
-        self.campo_tiempo = tk.Spinbox(tiempo, from_=0, to=60, increment=1, width=5, textvariable=self.segundos,
-                                      bg=FONDO, fg=TEXTO, insertbackground=TEXTO, relief="flat")
-        self.campo_tiempo.pack(side="right")
-        self.texto(lateral, "0 = fin manual · Espacio para iniciar o terminar", 9, SUAVE, PANEL).pack(anchor="w")
+        self.instrucciones = self.texto(lateral, INSTRUCCIONES[self.codigo()], 12, TEXTO, PANEL, ancho=292)
+        self.instrucciones.pack(fill="x", pady=(12, 6))
+        self.texto(lateral, "Lee las instrucciones y pulsa Listo.", 10, SUAVE, PANEL, ancho=292).pack(anchor="w")
 
         ttk.Separator(lateral).pack(fill="x", pady=15)
         self.indicador = self.texto(lateral, "En espera", 13, COLORES["gris"], PANEL, negrita=True)
@@ -250,7 +260,7 @@ class Espejo:
         self.fase = tk.DoubleVar(value=0)
         ttk.Progressbar(lateral, variable=self.fase, maximum=100, length=290).pack(fill="x")
         ttk.Separator(lateral).pack(fill="x", pady=15)
-        self.texto(lateral, "Última repetición", 12, TEXTO, PANEL, negrita=True).pack(anchor="w")
+        self.texto(lateral, "Resultado del ejercicio", 12, TEXTO, PANEL, negrita=True).pack(anchor="w")
         self.resultado = self.texto(lateral, "—", 13, SUAVE, PANEL, ancho=292)
         self.resultado.pack(fill="x", pady=(6, 0))
 
@@ -271,19 +281,18 @@ class Espejo:
             self.video.coords(elemento, evento.width / 2, evento.height / 2)
 
     def mostrar_estado(self, estado, mensaje):
-        gris = "Repetición en curso" if self.estado == "repeticion" else "En espera"
-        etiqueta = {"gris": gris, "rojo": "Ajustar postura", "verde": "Continúa"}[estado]
+        gris = "Ejercicio en curso" if self.estado == "repeticion" else "En espera"
+        etiqueta = {"gris": gris, "rojo": "Ajustar postura", "verde": "¡Correcto!"}[estado]
         self.indicador.configure(text=etiqueta, fg=COLORES[estado])
-        self.aviso.configure(text=mensaje)
+        self.aviso.configure(text=mensaje, fg=COLORES[estado])
 
     def sincronizar_botones(self):
         ocupado = self.estado in ("cuenta", "repeticion")
-        textos = {"cuenta": "Cancelar inicio", "repeticion": "Terminar repetición"}
+        textos = {"repeticion": "Finalizar ejercicio"}
         self.ejercicio.configure(state="disabled" if ocupado else "readonly")
-        self.campo_tiempo.configure(state="disabled" if ocupado else "normal")
         self.boton_camara.configure(text="Cerrar cámara" if self.camara is not None else "Abrir cámara")
         self.boton_repeticion.configure(
-            text=textos.get(self.estado, "Iniciar repetición"),
+            text=textos.get(self.estado, "Listo"),
             state="disabled" if self.estado == "apagada" else "normal",
         )
 
@@ -291,13 +300,16 @@ class Espejo:
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
     def usa_traslacion(self):
-        modelo = self.asistente.modelos[self.codigo()]
-        senales = modelo["canales"] + modelo["feedback"]["senales_fase"]
-        return any(nombre.startswith("pelvis_") for nombre in senales)
+        return self.codigo() in ("m01", "m03", "m04", "m05")
 
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
+        self.ultima_respuesta = {}
+        self.instrucciones.configure(text=INSTRUCCIONES[self.codigo()])
         self.resultado.configure(text="—", fg=SUAVE)
+        if self.camara is not None:
+            self.estado = "lista"
+        self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
         self.sincronizar_botones()
 
     def conmutar_camara(self):
@@ -344,55 +356,32 @@ class Espejo:
         self.programado = self.ventana.after(10, self.actualizar_video)
 
     def conmutar_repeticion(self, evento=None):
-        if evento is not None and evento.widget.winfo_class() in ("Spinbox", "TCombobox", "Button"):
+        if evento is not None and evento.widget.winfo_class() in ("TCombobox", "Button"):
             return None
         if self.estado == "repeticion":
             self.terminar_repeticion()
-        elif self.estado == "cuenta":
-            self.estado = "lista"
-            self.video.itemconfigure(self.video_reloj, text="")
-            self.mostrar_estado("gris", "Inicio cancelado.")
-            self.sincronizar_botones()
-        elif self.estado == "lista":
-            try:
-                duracion = int(self.segundos.get())
-                if duracion < 0 or duracion > 60:
-                    raise ValueError
-            except ValueError:
-                messagebox.showerror("Tiempo de repetición", "Escribe un número entero entre 0 y 60.")
-                return "break"
-            self.estado = "cuenta"
-            self.ventana.focus_set()
-            self.instante_inicio = time.monotonic() + 3
-            self.duracion = duracion
-            self.resultado.configure(text="—", fg=SUAVE)
-            self.fase.set(0)
-            self.mostrar_estado("gris", "Colócate en la postura inicial.")
-            self.sincronizar_botones()
+        elif self.estado in ("lista", "correcto", "finalizado"):
+            self.iniciar_repeticion(time.monotonic())
         return "break"
 
     def iniciar_repeticion(self, ahora):
-        self.asistente.iniciar(self.codigo())
+        self.directo.iniciar(self.codigo())
         self.estado = "repeticion"
-        self.limite = ahora + self.duracion if self.duracion else None
+        self.ultima_respuesta = {}
+        self.resultado.configure(text="—", fg=SUAVE)
+        self.fase.set(0)
+        self.mostrar_estado("gris", "Empieza el ejercicio.")
         self.sincronizar_botones()
 
-    def terminar_repeticion(self):
-        dato = self.asistente.terminar()
-        self.estado = "lista"
-        estado = dato["estado"]
-        etiquetas = {
-            "referencia": ("Se ajusta a la referencia", "verde"),
-            "desviacion": ("Se detectó una desviación", "rojo"),
-            "sin_evaluar": ("Sin evaluar · señal insuficiente", "gris"),
-        }
-        mensaje, color = etiquetas[estado]
-        if dato["distancia"] is not None:
-            mensaje += f"\nDistancia DTW {dato['distancia']:.3f}"
-        self.resultado.configure(text=mensaje, fg=COLORES[color])
-        self.mostrar_estado("gris", "Puedes iniciar otra repetición.")
-        self.fase.set(0)
-        self.ultima_respuesta = {}
+    def terminar_repeticion(self, correcto=False):
+        self.directo.terminar()
+        self.estado = "correcto" if correcto else "finalizado"
+        color = "verde" if correcto else "gris"
+        mensaje = "Ejercicio realizado correctamente" if correcto else "Ejercicio finalizado sin completar"
+        self.resultado.configure(text=mensaje, fg=COLORES[color], font=(FUENTE, 15, "bold"))
+        self.mostrar_estado(color, mensaje)
+        self.fase.set(100 if correcto else 0)
+        self.ultima_respuesta = {"estado": color}
         self.sincronizar_botones()
 
     def actualizar_video(self):
@@ -404,8 +393,9 @@ class Espejo:
         if not ok:
             self.fallos += 1
             if self.estado == "repeticion":
-                self.asistente.actualizar_3d({}, ahora, pose_fiable=False)
-                self.mostrar_estado("gris", "Se ha perdido la imagen de la cámara.")
+                self.directo.actualizar_brazo_2d({}, ahora) if self.codigo() == "m07" else self.directo.actualizar_3d({}, ahora, pose_fiable=False)
+                self.ultima_respuesta = {"estado": "rojo"}
+                self.mostrar_estado("rojo", "Se ha perdido la imagen de la cámara.")
             if self.fallos >= 20:
                 self.detener_camara()
                 self.mostrar_estado("gris", "La cámara dejó de enviar imágenes. Vuelve a abrirla.")
@@ -430,28 +420,26 @@ class Espejo:
 
         apto = {"pelvis", "pecho"}.issubset(puntos)
         cuenta = ""
-        if self.estado == "cuenta":
-            restante = self.instante_inicio - ahora
-            if restante > 0:
-                cuenta = str(int(np.ceil(restante)))
-            elif apto:
-                self.iniciar_repeticion(ahora)
-            else:
-                cuenta = "En espera"
-                self.mostrar_estado("gris", "Entra en el encuadre con los hombros y las caderas visibles. La repetición empezará automáticamente.")
-
         if self.estado == "repeticion":
-            respuesta = self.asistente.actualizar_3d(puntos, ahora, pose_fiable=apto)
+            if self.codigo() == "m07":
+                # Usamos las coordenadas 2D aunque no se detecten las caderas o el mundo 3D.
+                visibles = {}
+                if pose.pose_landmarks:
+                    for i in (11, 12, 13, 14, 15, 16, 23, 24):
+                        p = pose.pose_landmarks[0][i]
+                        if p.visibility >= .35 and np.isfinite([p.x, p.y]).all() and 0 <= p.x <= 1 and 0 <= p.y <= 1:
+                            visibles[i] = (round((1-p.x)*(ancho-1)), round(p.y*(alto-1)))
+                pixeles.update(visibles)
+                respuesta = self.directo.actualizar_brazo_2d(visibles, ahora)
+            else:
+                respuesta = self.directo.actualizar_3d(puntos, ahora, pose_fiable=apto)
             self.ultima_respuesta = respuesta
             self.mostrar_estado(respuesta["estado"], respuesta["mensaje"])
-            self.fase.set(100 * (respuesta["fase"] or 0))
-            if self.limite is not None and ahora >= self.limite:
-                self.terminar_repeticion()
+            self.fase.set(100 * respuesta["fase"])
+            if respuesta["completado"]:
+                self.terminar_repeticion(correcto=True)
         elif self.estado == "lista":
-            mensaje = "Listo. Pulsa Iniciar repetición."
-            if not apto:
-                mensaje = "Puedes pulsar Iniciar repetición y colocarte después en el encuadre."
-            self.mostrar_estado("gris", mensaje)
+            self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
 
         espejo = cv.flip(fotograma, 1)
         dibujar_esqueleto(espejo, pixeles, self.ultima_respuesta.get("estado", "gris"),
@@ -473,7 +461,7 @@ class Espejo:
             self.ventana.after_cancel(self.programado)
             self.programado = None
         if self.estado == "repeticion":
-            self.asistente.terminar()
+            self.directo.terminar()
             self.resultado.configure(text="Sin evaluar · captura interrumpida", fg=SUAVE)
         if self.camara is not None:
             self.camara.release()
