@@ -10,7 +10,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
 
-from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto
+from asistente_movilidad import AsistenteMovilidad, EvaluadorObjetivo
 
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
@@ -37,10 +37,11 @@ INSTRUCCIONES = {
     "m05": "Empieza de pie delante de una silla estable. Siéntate lentamente, mantén la postura un instante y vuelve a levantarte.",
     "m06": "Ponte de perfil, con todo el cuerpo visible. Eleva una pierna hacia delante con la rodilla recta y mantén la postura un segundo, sin forzar.",
     "m07": "De frente a la cámara, eleva un brazo hacia el lado, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
-    "m08": "Ponte de perfil, mirando hacia la derecha de la imagen del espejo. Lleva el brazo visible hacia atrás, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
+    "m08": "Ponte de perfil, mirando hacia la derecha de la imagen del espejo. Lleva el brazo visible hacia atrás, con el codo recto y el tronco erguido. Mantén la postura un instante.",
     "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
     "m10": "De frente a la cámara, eleva un brazo hasta la altura del hombro, en diagonal unos 30-45° hacia delante. Estira el codo y mantén la postura un segundo.",
 }
+
 
 ARTICULACIONES_MP = {
     11: "hombro_izq", 12: "hombro_der", 13: "codo_izq", 14: "codo_der",
@@ -206,7 +207,9 @@ class Espejo:
         self.ventana = ventana
         self.args = argumentos
         self.asistente = AsistenteMovilidad.desde_json(argumentos.modelo)
-        self.directo = EvaluadorDirecto(self.asistente.modelos)
+        if any("objetivo" not in m for m in self.asistente.modelos.values()):
+            raise ValueError("Ejecuta el nuevo notebook de ajuste antes de abrir el espejo.")
+        self.directo = EvaluadorObjetivo(self.asistente.modelos)
         self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in self.asistente.modelos]
         if not self.opciones:
             raise ValueError("El modelo de movilidad no contiene ejercicios compatibles.")
@@ -218,6 +221,8 @@ class Espejo:
         self.ultimo_timestamp = -1
         self.fallos = 0
         self.ultima_respuesta = {}
+        self.mensaje_rojo = None
+        self.hasta_aviso = 0.
         self.foto = None
         self.pantalla_completa = True
 
@@ -365,7 +370,7 @@ class Espejo:
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
     def usa_traslacion(self):
-        return self.codigo() in ("m03", "m04", "m05")
+        return False  # El modelo directo no utiliza desplazamiento absoluto.
 
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
@@ -431,6 +436,8 @@ class Espejo:
         return "break"
 
     def iniciar_repeticion(self, _ahora):
+        self.mensaje_rojo = None
+        self.hasta_aviso = 0.
         self.directo.iniciar(self.codigo())
         self.estado = "repeticion"
         self.ultima_respuesta = {}
@@ -459,20 +466,9 @@ class Espejo:
         if not ok:
             self.fallos += 1
             if self.estado == "repeticion":
-                if self.codigo() == "m07":
-                    self.directo.actualizar_brazo_2d({}, ahora)
-                elif self.codigo() == "m01":
-                    self.directo.actualizar_sentadilla_2d({}, ahora)
-                elif self.codigo() == "m06":
-                    self.directo.actualizar_pierna_2d({}, ahora)
-                elif self.codigo() == "m08":
-                    self.directo.actualizar_extension_2d({}, ahora)
-                elif self.codigo() == "m10":
-                    self.directo.actualizar_escapular({}, {}, ahora)
-                else:
-                    self.directo.actualizar_3d({}, ahora, pose_fiable=False)
-                self.ultima_respuesta = {"estado": "rojo"}
-                self.mostrar_estado("rojo", "Se ha perdido la imagen de la cámara.")
+                self.directo.actualizar_3d({}, ahora, pose_fiable=False)
+                self.ultima_respuesta = {"estado": "gris"}
+                self.mostrar_estado("gris", "Se ha perdido la imagen de la cámara.")
             if self.fallos >= 20:
                 self.detener_camara()
                 self.mostrar_estado("gris", "La cámara dejó de enviar imágenes. Vuelve a abrirla.")
@@ -497,34 +493,21 @@ class Espejo:
 
         apto = {"pelvis", "pecho"}.issubset(puntos)
         if self.estado == "repeticion":
-            if self.codigo() in ("m01", "m06", "m07", "m08", "m10"):
-                visibles = {}
-                if pose.pose_landmarks:
-                    for i in ((0, 7, 8, 11, 12, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32) if self.codigo() in ("m01", "m06") else (11, 12, 13, 14, 15, 16, 23, 24)):
-                        p = pose.pose_landmarks[0][i]
-                        if p.visibility >= (.25 if self.codigo() in ("m01", "m06") else .35) and np.isfinite([p.x, p.y]).all() and 0 <= p.x <= 1 and 0 <= p.y <= 1:
-                            visibles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
-                pixeles.update(visibles)
-                if self.codigo() == "m07":
-                    respuesta = self.directo.actualizar_brazo_2d(visibles, ahora)
-                elif self.codigo() == "m01":
-                    respuesta = self.directo.actualizar_sentadilla_2d(visibles, ahora)
-                elif self.codigo() == "m06":
-                    respuesta = self.directo.actualizar_pierna_2d(visibles, ahora)
-                elif self.codigo() == "m08":
-                    respuesta = self.directo.actualizar_extension_2d(visibles, ahora)
-                else:
-                    mundo = {}
-                    if pose.pose_world_landmarks:
-                        for i in (11, 12, 13, 14, 15, 16):
-                            p = pose.pose_world_landmarks[0][i]
-                            if i in visibles and np.isfinite([p.x, p.y, p.z]).all():
-                                mundo[i] = (p.x, p.y, p.z)
-                    respuesta = self.directo.actualizar_escapular(visibles, mundo, ahora)
-            else:
-                respuesta = self.directo.actualizar_3d(puntos, ahora, pose_fiable=apto)
+            # Todos los ejercicios pasan por el mismo evaluador aprendido.
+            respuesta = self.directo.actualizar_3d(puntos, ahora, pose_fiable=apto)
             self.ultima_respuesta = respuesta
-            self.mostrar_estado(respuesta["estado"], respuesta["mensaje"])
+            estado, mensaje = respuesta["estado"], respuesta["mensaje"]
+            # Un aviso permanece al menos dos segundos si la estimación sigue
+            # siendo roja. La incertidumbre y el éxito tienen prioridad.
+            if estado == "rojo":
+                if self.mensaje_rojo is None or ahora >= self.hasta_aviso:
+                    self.mensaje_rojo = mensaje
+                    self.hasta_aviso = ahora + 2.5
+                mensaje = self.mensaje_rojo
+            else:
+                self.mensaje_rojo = None
+                self.hasta_aviso = 0.
+            self.mostrar_estado(estado, mensaje)
             self.fase.set(100 * respuesta["fase"])
             if respuesta["completado"]:
                 self.terminar_repeticion(correcto=True)

@@ -1,0 +1,11 @@
+﻿codigo,ejercicio,n_caracteristicas,puntuacion_validacion,caracteristicas
+m01,Sentadilla profunda,3,0.075,"bilateral_max_rodilla_flexion_deg, bilateral_max_cadera_flexion_geom_deg, tronco_lateral_abs_deg"
+m02,Paso sobre un obstáculo,3,0.075,"pies_diferencia_altura_rel, bilateral_max_cadera_flexion_geom_deg, tronco_inclinacion_deg"
+m03,Zancada en línea,3,0.65,"bilateral_max_rodilla_flexion_deg, bilateral_max_cadera_flexion_geom_deg, tronco_inclinacion_deg"
+m04,Zancada lateral,3,0.675,"pies_separacion_rel, bilateral_max_rodilla_flexion_deg, tronco_lateral_abs_deg"
+m05,Sentarse y levantarse,3,0.725,"bilateral_max_rodilla_flexion_deg, bilateral_max_cadera_flexion_geom_deg, tronco_inclinacion_deg"
+m06,Elevación de pierna recta de pie,4,0.3,"bilateral_max_cadera_flexion_geom_deg, pies_diferencia_altura_rel, der_cadera_flexion_geom_deg, izq_cadera_flexion_geom_deg"
+m07,Elevación lateral del brazo,1,0.0,bilateral_max_brazo_elevacion_deg
+m08,Extensión de hombro de pie,3,0.325,"bilateral_min_brazo_profundidad_rel, bilateral_max_brazo_profundidad_rel, bilateral_max_brazo_elevacion_deg"
+m09,Rotación interna y externa del hombro,3,0.35,"bilateral_min_antebrazo_profundidad_rel, bilateral_max_antebrazo_profundidad_rel, izq_antebrazo_profundidad_rel"
+m10,Elevación del brazo en el plano escapular,2,0.2,"bilateral_max_brazo_elevacion_deg, bilateral_max_brazo_lateral_rel"

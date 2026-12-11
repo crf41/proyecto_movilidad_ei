@@ -1,0 +1,7 @@
+MOVILIDAD — versión con adaptación acotada
+Conservar preprocesamiento y selección. Sustituir los cinco archivos.
+1. Reiniciar kernel y ejecutar Ajuste_modelo_movilidad.ipynb.
+2. Revisar tabla de validación y simulación.
+3. Ejecutar python interfaz_espejo.py y realizar ciclos completos sin forzar.
+4. Registrar pruebas con Pruebas_MediaPipe.ipynb y evaluar personas distintas con Evaluacion_sistema.ipynb.
+La adaptación conserva parte del coste absoluto; el peso se elige con validación. Se toleran huecos breves de hasta 0,35 s y hasta 20% de fotogramas perdidos en el ciclo; durante pérdidas se muestra gris. Los avisos específicos solo se habilitan si pasan un criterio conservador en validación. Estos criterios son decisiones de diseño, no resultados medidos. No se ha ejecutado el dataset ni la webcam. El test Kinect ya consultado es diagnóstico, no una prueba independiente final.

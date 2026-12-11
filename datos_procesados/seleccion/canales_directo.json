@@ -1,0 +1,70 @@
+{
+  "particion": {
+    "train": [
+      "s02",
+      "s03",
+      "s04",
+      "s05",
+      "s09",
+      "s10"
+    ],
+    "val": [
+      "s01",
+      "s08"
+    ],
+    "test": [
+      "s06",
+      "s07"
+    ]
+  },
+  "canales": {
+    "m01": [
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m02": [
+      "pies_diferencia_altura_rel",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_inclinacion_deg"
+    ],
+    "m03": [
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_inclinacion_deg"
+    ],
+    "m04": [
+      "pies_separacion_rel",
+      "bilateral_max_rodilla_flexion_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m05": [
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_inclinacion_deg"
+    ],
+    "m06": [
+      "bilateral_max_cadera_flexion_geom_deg",
+      "pies_diferencia_altura_rel",
+      "der_cadera_flexion_geom_deg",
+      "izq_cadera_flexion_geom_deg"
+    ],
+    "m07": [
+      "bilateral_max_brazo_elevacion_deg"
+    ],
+    "m08": [
+      "bilateral_min_brazo_profundidad_rel",
+      "bilateral_max_brazo_profundidad_rel",
+      "bilateral_max_brazo_elevacion_deg"
+    ],
+    "m09": [
+      "bilateral_min_antebrazo_profundidad_rel",
+      "bilateral_max_antebrazo_profundidad_rel",
+      "izq_antebrazo_profundidad_rel"
+    ],
+    "m10": [
+      "bilateral_max_brazo_elevacion_deg",
+      "bilateral_max_brazo_lateral_rel"
+    ]
+  }
+}

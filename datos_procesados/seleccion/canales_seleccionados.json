@@ -1,0 +1,58 @@
+{
+  "canales_dtw_por_ejercicio": {
+    "m01": [
+      "bilateral_min_cadera_flexion_geom_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m02": [
+      "pies_diferencia_altura_rel"
+    ],
+    "m03": [
+      "bilateral_max_rodilla_flexion_deg",
+      "izq_rodilla_flexion_deg",
+      "der_rodilla_flexion_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m04": [
+      "bilateral_max_rodilla_flexion_deg",
+      "tronco_lateral_abs_deg",
+      "der_rodilla_flexion_deg",
+      "tronco_inclinacion_deg"
+    ],
+    "m05": [
+      "tronco_inclinacion_deg",
+      "bilateral_min_cadera_flexion_geom_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m06": [
+      "izq_cadera_flexion_geom_deg",
+      "izq_rodilla_flexion_deg"
+    ],
+    "m07": [
+      "bilateral_max_brazo_elevacion_deg",
+      "tronco_lateral_abs_deg"
+    ],
+    "m08": [
+      "bilateral_min_brazo_profundidad_rel",
+      "der_brazo_profundidad_rel"
+    ],
+    "m09": [
+      "bilateral_max_antebrazo_profundidad_rel",
+      "bilateral_max_brazo_elevacion_deg",
+      "tronco_inclinacion_deg"
+    ],
+    "m10": [
+      "bilateral_max_brazo_elevacion_deg",
+      "bilateral_max_brazo_profundidad_rel",
+      "tronco_inclinacion_deg",
+      "izq_brazo_elevacion_deg"
+    ]
+  },
+  "canales_dtw_por_ronda": {},
+  "ajustes_dtw_seleccion": {
+    "puntos_por_repeticion": 40,
+    "radio_banda_en_puntos": 8,
+    "referencias_por_comparacion": 3,
+    "escala_angulos": "grados divididos por 180"
+  }
+}
