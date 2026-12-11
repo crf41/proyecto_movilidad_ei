@@ -121,8 +121,7 @@
     "m01": [
       "bilateral_max_rodilla_flexion_deg",
       "bilateral_max_cadera_flexion_geom_deg",
-      "tronco_inclinacion_deg",
-      "pelvis_altura_rel"
+      "tronco_inclinacion_deg"
     ],
     "m02": [
       "bilateral_max_cadera_flexion_geom_deg",
@@ -133,18 +132,16 @@
     "m03": [
       "bilateral_max_rodilla_flexion_deg",
       "bilateral_max_cadera_flexion_geom_deg",
-      "pelvis_altura_rel",
       "tronco_inclinacion_deg"
     ],
     "m04": [
       "bilateral_max_rodilla_flexion_deg",
       "pies_separacion_rel",
-      "tronco_lateral_abs_deg",
-      "pelvis_altura_rel"
+      "tronco_lateral_abs_deg"
     ],
     "m05": [
-      "pelvis_altura_rel",
       "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
       "tronco_inclinacion_deg",
       "bilateral_max_mano_altura_rel"
     ],

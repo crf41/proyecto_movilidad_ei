@@ -803,7 +803,6 @@ class EvaluadorDirecto:
             self.desde = None
             return self._respuesta("rojo", "No veo el hombro, codo y muñeca. Aléjate un poco de la cámara.")
         error, lado, angulo, flexion = min(candidatos, key=lambda x: (x[0], x[1] != self.lado))
-        detalle = f"Brazo: {angulo:.0f}° | Flexión del codo: {flexion:.0f}°"
         mensaje = None
         if angulo < 70:
             mensaje = "Eleva el brazo hacia el lado hasta la altura del hombro."
@@ -819,7 +818,7 @@ class EvaluadorDirecto:
                 mensaje = "Endereza el tronco."
         if mensaje:
             self.desde = None
-            return self._respuesta("rojo", mensaje + "\n" + detalle)
+            return self._respuesta("rojo", mensaje)
         if self.desde is None or self.lado != lado:
             self.desde = tiempo_s
             self.lado = lado
@@ -829,7 +828,247 @@ class EvaluadorDirecto:
         if progreso >= 1. and self.fotogramas_correctos >= 3:
             self.completado = True
             return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
-        return self._respuesta("rojo", f"Postura correcta. Mantén el brazo elevado ({progreso*100:.0f}%).\n{detalle}", progreso)
+        return self._respuesta("rojo", "Postura correcta. Mantén el brazo elevado.", progreso)
+
+    def actualizar_extension_2d(self, pixeles, tiempo_s):
+        """M08 de perfil, mirando hacia la derecha de la imagen del espejo."""
+        if self.completado:
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        if self.ultimo is not None and tiempo_s - self.ultimo > 1.5:
+            self.desde = None
+        self.ultimo = tiempo_s
+
+        def fallo(mensaje):
+            self.desde = None
+            return self._respuesta("rojo", mensaje)
+
+        candidatos = []
+        for lado, ids in (("izq", (11, 13, 15, 23)), ("der", (12, 14, 16, 24))):
+            if not all(i in pixeles for i in ids):
+                continue
+            h, c, m, pelvis = (np.asarray(pixeles[i], dtype=float) for i in ids)
+            brazo, antebrazo, torso = c-h, m-c, pelvis-h
+            if not np.isfinite([brazo, antebrazo, torso]).all():
+                continue
+            if min(np.linalg.norm(brazo), np.linalg.norm(antebrazo), np.linalg.norm(torso)) < 8:
+                continue
+            abajo = torso / np.linalg.norm(torso)
+            atras = np.array([-abajo[1], abajo[0]])
+            extension = float(np.degrees(np.arctan2(np.dot(brazo, atras), np.dot(brazo, abajo))))
+            flexion = float(angulo_entre(brazo, antebrazo))
+            inclinacion = float(angulo_entre(torso, np.array([0., 1.])))
+            mensaje = None
+            if inclinacion > 25:
+                mensaje = "Mantén el tronco erguido."
+            elif flexion > 35:
+                mensaje = "Estira el codo."
+            elif extension < 15:
+                mensaje = "Lleva el brazo hacia atrás, sin inclinarte."
+            elif extension > 70:
+                mensaje = "Baja un poco el brazo, sin forzar."
+            candidatos.append((mensaje is not None, abs(extension-30), lado, mensaje))
+        if not candidatos:
+            return fallo("Ponte de perfil y mantén visibles el hombro, el codo, la muñeca y la cadera.")
+        _, _, lado, mensaje = min(candidatos)
+        if mensaje:
+            return fallo(mensaje)
+        if self.desde is None or self.lado != lado:
+            self.desde = tiempo_s
+            self.lado = lado
+            self.fotogramas_correctos = 0
+        self.fotogramas_correctos += 1
+        progreso = min(1., (tiempo_s-self.desde)/self.permanencia)
+        if progreso >= 1. and self.fotogramas_correctos >= 3:
+            self.completado = True
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        return self._respuesta("rojo", "Postura correcta. Mantén el brazo hacia atrás.", progreso)
+
+    def actualizar_sentadilla_2d(self, pixeles, tiempo_s):
+        """M01: comprueba la postura de sentadilla vista de perfil."""
+        if self.completado:
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        if self.ultimo is not None and tiempo_s - self.ultimo > 2.5:
+            self.desde = None
+        self.ultimo = tiempo_s
+
+        def fallo(mensaje):
+            self.desde = None
+            return self._respuesta("rojo", mensaje)
+
+        candidatos = []
+        for ids in ((11, 23, 25, 27), (12, 24, 26, 28)):
+            if not all(i in pixeles for i in ids):
+                continue
+            h, c, r, t = (np.asarray(pixeles[i], dtype=float) for i in ids)
+            torso, muslo, pierna = c-h, r-c, t-r
+            if min(map(np.linalg.norm, (torso, muslo, pierna))) < 6:
+                continue
+            flexion = float(angulo_entre(muslo, pierna))
+            cadera = float(angulo_entre(torso, muslo))
+            inclinacion = float(angulo_entre(torso, np.array([0., 1.])))
+            profundidad = (r[1]-c[1])/np.linalg.norm(muslo)
+            if not np.isfinite([flexion, cadera, inclinacion, profundidad]).all():
+                continue
+            mensaje = None
+            if flexion < 80 or cadera < 60 or profundidad > .45:
+                mensaje = "Baja un poco más flexionando las rodillas y la cadera."
+            elif inclinacion > 60:
+                mensaje = "Levanta un poco el pecho y mantén el tronco estable."
+            candidatos.append((mensaje is not None, -flexion, mensaje))
+        if not candidatos:
+            return fallo("Ponte de perfil y deja visibles el hombro, la cadera, la rodilla y el tobillo.")
+        valido, _, mensaje = min(candidatos, key=lambda x: (x[0], x[1]))
+        if valido:
+            return fallo(mensaje)
+        if self.desde is None:
+            self.desde = tiempo_s
+            self.fotogramas_correctos = 0
+        self.fotogramas_correctos += 1
+        progreso = min(1., (tiempo_s-self.desde)/self.permanencia)
+        if progreso >= 1. and self.fotogramas_correctos >= 3:
+            self.completado = True
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        return self._respuesta("rojo", "Postura correcta. Mantén la sentadilla un instante.", progreso)
+
+    def actualizar_pierna_2d(self, pixeles, tiempo_s):
+        """M06: elevación frontal de pierna recta, de perfil."""
+        if self.completado:
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        if self.ultimo is not None and tiempo_s - self.ultimo > 2.5:
+            self.desde = None
+        self.ultimo = tiempo_s
+
+        def fallo(mensaje):
+            self.desde = None
+            return self._respuesta("rojo", mensaje)
+
+        # Los pies y la nariz permiten reconocer hacia dónde mira la persona.
+        sentidos = []
+        for talon, punta in ((29, 31), (30, 32)):
+            if talon in pixeles and punta in pixeles:
+                delta = pixeles[punta][0] - pixeles[talon][0]
+                if abs(delta) >= 5:
+                    sentidos.append(delta)
+        if 0 in pixeles:
+            for oreja in (7, 8):
+                if oreja in pixeles:
+                    delta = pixeles[0][0] - pixeles[oreja][0]
+                    if abs(delta) >= 8:
+                        sentidos.append(delta)
+        direccion = 1. if not sentidos or np.median(sentidos) >= 0 else -1.
+        candidatos = []
+        for lado, ids in (("izq", (11, 23, 25, 27)), ("der", (12, 24, 26, 28))):
+            h_id, c_id, r_id, t_id = ids
+            if not all(i in pixeles for i in (c_id, r_id, t_id)):
+                continue
+            c, r, t = (np.asarray(pixeles[i], dtype=float) for i in (c_id, r_id, t_id))
+            muslo, pierna = r-c, t-r
+            if min(np.linalg.norm(muslo), np.linalg.norm(pierna)) < 6:
+                continue
+            h = pixeles.get(h_id, pixeles.get(12 if h_id == 11 else 11))
+            inclinacion = 0.
+            if h is not None:
+                torso = c-np.asarray(h, dtype=float)
+                if np.linalg.norm(torso) >= 6:
+                    inclinacion = float(angulo_entre(torso, np.array([0., 1.])))
+            completa = t-c
+            elevacion = float(np.degrees(np.arctan2(direccion*completa[0], completa[1])))
+            flexion = float(angulo_entre(muslo, pierna))
+            mensaje = None
+            if not np.isfinite([elevacion, flexion, inclinacion]).all():
+                continue
+            if elevacion < 12:
+                mensaje = "Eleva un poco más la pierna hacia delante."
+            elif flexion > 32:
+                mensaje = "Mantén la rodilla más recta."
+            elif inclinacion > 30:
+                mensaje = "Mantén el tronco erguido."
+            candidatos.append((mensaje is not None, lado != self.lado, -elevacion, lado, mensaje))
+        if not candidatos:
+            return fallo("Aléjate un poco: deben verse la cadera, la rodilla y el tobillo.")
+        validos = [c for c in candidatos if not c[0]]
+        if not validos:
+            return fallo(min(candidatos, key=lambda c: c[2])[4])
+        _, _, _, lado, _ = min(validos)
+        if self.desde is None or self.lado != lado:
+            self.desde = tiempo_s
+            self.lado = lado
+            self.fotogramas_correctos = 0
+        self.fotogramas_correctos += 1
+        progreso = min(1., (tiempo_s-self.desde)/self.permanencia)
+        if progreso >= 1. and self.fotogramas_correctos >= 3:
+            self.completado = True
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        return self._respuesta("rojo", "Postura correcta. Mantén la pierna elevada.", progreso)
+
+    def actualizar_escapular(self, pixeles, mundo, tiempo_s):
+        """M10: postura 2D y profundidad relativa del brazo, sin exigir caderas."""
+        if self.completado:
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        if self.ultimo is not None and tiempo_s - self.ultimo > 2.5:
+            self.desde = None
+        self.ultimo = tiempo_s
+
+        def fallo(mensaje):
+            self.desde = None
+            return self._respuesta("rojo", mensaje)
+
+        candidatos = []
+        for lado, ids in (("izq", (11, 13, 15)), ("der", (12, 14, 16))):
+            if not all(i in pixeles for i in ids):
+                continue
+            h, c, m = (np.asarray(pixeles[i], dtype=float) for i in ids)
+            b, a = c-h, m-c
+            if min(np.linalg.norm(b), np.linalg.norm(a)) < 6:
+                continue
+            elevacion = float(angulo_entre(b, np.array([0., 1.])))
+            flexion = float(angulo_entre(b, a))
+            diagonal = None
+            if all(i in mundo for i in ids):
+                h3, c3, m3 = (np.asarray(mundo[i], dtype=float) for i in ids)
+                brazo = c3-h3
+                eje = np.array([1., 0., 0.])
+                if 11 in mundo and 12 in mundo:
+                    eje = np.asarray(mundo[11])-np.asarray(mundo[12])
+                    eje[1] = 0.
+                    if np.linalg.norm(eje) > 1e-6:
+                        eje /= np.linalg.norm(eje)
+                    else:
+                        eje = np.array([1., 0., 0.])
+                frente = np.cross(eje, [0., 1., 0.])
+                if frente[2] > 0:
+                    frente = -frente
+                # No depender del signo del eje lateral ni del brazo elegido.
+                diagonal = float(np.degrees(np.arctan2(np.dot(brazo, frente), abs(np.dot(brazo, eje)))))
+            mensaje = None
+            if elevacion < 65:
+                mensaje = "Eleva el brazo hasta la altura del hombro."
+            elif elevacion > 115:
+                mensaje = "Baja un poco el brazo."
+            elif flexion > 40:
+                mensaje = "Estira el codo."
+            elif diagonal is None or not np.isfinite(diagonal):
+                mensaje = "Mantén visible el brazo y ponte de frente a la cámara."
+            elif diagonal < 5:
+                mensaje = "Lleva el brazo un poco hacia delante."
+            elif diagonal > 85:
+                mensaje = "Lleva el brazo un poco más hacia el lado."
+            candidatos.append((mensaje is not None, abs(elevacion-90), lado, mensaje))
+        if not candidatos:
+            return fallo("Mantén visibles el hombro, el codo y la muñeca.")
+        _, _, lado, mensaje = min(candidatos)
+        if mensaje:
+            return fallo(mensaje)
+        if self.desde is None or self.lado != lado:
+            self.desde = tiempo_s
+            self.lado = lado
+            self.fotogramas_correctos = 0
+        self.fotogramas_correctos += 1
+        progreso = min(1., (tiempo_s-self.desde)/self.permanencia)
+        if progreso >= 1. and self.fotogramas_correctos >= 3:
+            self.completado = True
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        return self._respuesta("rojo", "Postura correcta. Mantén el brazo elevado.", progreso)
 
     def _evaluar_brazo_lateral(self, senales, tiempo_s, fallo):
         # Para la webcam se comprueba directamente un brazo a la altura del hombro.
@@ -850,11 +1089,11 @@ class EvaluadorDirecto:
             return max(0., 75-angulo, angulo-110, codo-30, (abs(profundidad)-lateral*.85)*180)
         lado, angulo, codo, lateral, profundidad = min(candidatos, key=error)
         if angulo < 75:
-            return fallo(f"Eleva el brazo hasta la altura del hombro ({angulo:.0f}° / 90°).")
+            return fallo("Eleva el brazo hasta la altura del hombro.")
         if angulo > 110:
-            return fallo(f"Baja un poco el brazo ({angulo:.0f}° / 90°).")
+            return fallo("Baja un poco el brazo.")
         if codo > 30:
-            return fallo(f"Estira el codo ({codo:.0f}° de flexión).", "codo_elevado")
+            return fallo("Estira el codo.", "codo_elevado")
         if tronco > 25:
             return fallo("Mantén el tronco erguido.", "tronco")
         if lateral < .08 or abs(profundidad) > lateral*.85:
@@ -868,7 +1107,7 @@ class EvaluadorDirecto:
         if progreso >= 1. and self.fotogramas_correctos >= 3:
             self.completado = True
             return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
-        return self._respuesta("rojo", f"Postura correcta ({angulo:.0f}°). Mantén el brazo elevado.", progreso)
+        return self._respuesta("rojo", "Postura correcta. Mantén el brazo elevado.", progreso)
 
     def terminar(self):
         self.codigo = None
