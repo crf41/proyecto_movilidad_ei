@@ -1388,13 +1388,9 @@ def reproducir_espejo(codigo, modelos, pixeles, mundo, tiempos, inicio_desviacio
     for xy, xyz, instante in zip(pixeles, mundo, tiempos):
         visibles = {i: p for i, p in enumerate(xy) if np.isfinite(p).all()}
         puntos = {i: p for i, p in enumerate(xyz) if np.isfinite(p).all()}
-        cobertura.append(any(
-            (medidas := medidas_2d(codigo, visibles, puntos, lado)) is not None
-            and all(np.isfinite(medidas[k]) for k in canales_obligatorios(codigo, ev.hibrido))
-            for lado in IDS_2D
-        ))
+        cobertura.append(pose_evaluable(codigo, visibles, puntos, ev.hibrido))
         respuesta = actualizar_espejo(ev, codigo, visibles, puntos, float(instante))
-        if respuesta["estado"] == "rojo":
+        if respuesta.get("aviso_correccion", respuesta["estado"] == "rojo"):
             avisos.append(instante)
         if ev.completado:
             verdes.append(instante)
@@ -1437,6 +1433,18 @@ LIMITES_CONJUNTOS = {'m04':(ELEVACION_MIN_PIERNA,90.,32.,30.), 'm05':(70.,110.,3
 def canales_obligatorios(codigo, calibracion):
     extra = "diagonal" if codigo == "m07" else "tronco"
     return set(calibracion["canales"]) | {extra}
+
+
+def pose_evaluable(codigo, pixeles, mundo, calibracion, lado=None):
+    if not calibracion.get("habilitado"):
+        return False
+    requeridas = canales_obligatorios(codigo, calibracion)
+    lados = IDS_2D if lado is None else (lado,)
+    return any(
+        (medidas := medidas_2d(codigo, pixeles, mundo, lado)) is not None
+        and all(np.isfinite(medidas[k]) for k in requeridas)
+        for lado in lados
+    )
 
 
 def _geometria_conjunta(codigo,f):
@@ -1574,6 +1582,7 @@ class EvaluadorDirecto(GeometriaOriginal):
         self.ultimo_valido={l:None for l in IDS_2D}; self.racha={l:[] for l in IDS_2D}
         self.ultima_distancia=None; self.ultimo_debug=None; self.rechazo_dtw=False
         self.candidatos=[]; self.ultima_puntuacion=None
+        self.lado_aceptado = None
         self.rechazo_geometria = False
         self.desde_fuera_del_plano = {lado: None for lado in IDS_2D}
         if codigo in CICLOS_FLEXION:
@@ -1598,6 +1607,7 @@ class EvaluadorDirecto(GeometriaOriginal):
             if f is not None and np.isfinite(f["tronco"]):
                 visibles.append(ciclo)
 
+        resultado_con_error = False
         if trayectorias:
             distancia, lado, tr, inicio, n = min(trayectorias, key=lambda candidato: candidato[0])
             self.ultima_distancia = distancia
@@ -1611,14 +1621,17 @@ class EvaluadorDirecto(GeometriaOriginal):
                 print(f"{self.codigo.upper()} DIAGNOSTICO", json.dumps(diagnostico, separators=(",", ":")), flush=True)
             if distancia <= p["umbral"]:
                 self.completado = True
+                self.lado_aceptado = lado
                 return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
             self.rechazo_dtw = True
+            resultado_con_error = True
             self.rechazo_flexion_hasta = t + 1.2
             self.mensaje_rechazo_flexion = "Ciclo completo detectado. La trayectoria quedó fuera del margen de comparación."
         elif any(ciclo.recorrido_insuficiente for ciclo in visibles) and not any(
             ciclo.profundidad_alcanzada for ciclo in visibles
         ):
             self.rechazo_geometria = True
+            resultado_con_error = True
             self.rechazo_flexion_hasta = t + 1.2
             self.mensaje_rechazo_flexion = (
                 "Da un paso lateral y lleva el peso sobre la rodilla que flexionas."
@@ -1632,7 +1645,10 @@ class EvaluadorDirecto(GeometriaOriginal):
             )
             return self._respuesta("gris", mensaje)
         if self.rechazo_flexion_hasta is not None and t < self.rechazo_flexion_hasta:
-            return self._respuesta("rojo", self.mensaje_rechazo_flexion)
+            hay_movimiento = any(len(ciclo.historial) > 1 for ciclo in visibles)
+            if resultado_con_error or not hay_movimiento:
+                return self._respuesta("rojo", self.mensaje_rechazo_flexion)
+            self.rechazo_flexion_hasta = None
         if any(ciclo.profundidad_alcanzada for ciclo in visibles):
             respuesta = self._respuesta("gris", "Vuelve a ponerte de pie de forma controlada.", .65)
             if self.codigo == "m01":
@@ -1668,12 +1684,16 @@ class EvaluadorDirecto(GeometriaOriginal):
         # Conservamos las indicaciones originales, pero no su decisión de éxito.
         r=metodo(pix,mundo,t) if self.codigo=='m07' else metodo(pix,t)
         self.completado=False; validos=[]; pose_fiable=False
+        siguiendo_movimiento = False
+        movimiento_oculto = False
+        en_postura_objetivo = False
         mostrar_debug = (
             os.getenv("MOVILIDAD_DEBUG") == "1"
             and (self.ultimo_debug is None or t - self.ultimo_debug >= .5)
         )
         diagnostico = {} if mostrar_debug and self.codigo == "m07" else None
         requeridas = canales_obligatorios(self.codigo, p)
+        reposo = {"m04": 10., "m05": 25., "m06": 6., "m07": 25.}[self.codigo]
         for lado in IDS_2D:
             f=medidas_2d(self.codigo,pix,mundo,lado); hist=self.historial[lado]; cola=self.racha[lado]
             if diagnostico is not None:
@@ -1682,13 +1702,15 @@ class EvaluadorDirecto(GeometriaOriginal):
                     {k: round(f[k], 1) for k in ("amplitud", "diagonal", "flexion", "tronco")}
                 )
             if f is None or not all(np.isfinite(f[k]) for k in requeridas):
+                if hist and abs(hist[-1]["amplitud"]) > reposo:
+                    movimiento_oculto = True
                 cola.clear(); self.desde_fuera_del_plano[lado] = None; continue
             pose_fiable=True
+            siguiendo_movimiento |= abs(f["amplitud"]) > reposo
             if self.ultimo_valido[lado] is not None and t-self.ultimo_valido[lado]>.45:
                 hist.clear(); cola.clear()
                 self.desde_fuera_del_plano[lado] = None
             self.ultimo_valido[lado]=t
-            reposo = {"m04": 10., "m05": 25., "m06": 6., "m07": 25.}[self.codigo]
             if abs(f['amplitud'])<=reposo:
                 if self.codigo == "m06":
                     if hist and abs(hist[-1]["amplitud"]) > reposo:
@@ -1719,6 +1741,7 @@ class EvaluadorDirecto(GeometriaOriginal):
                     diagnostico[lado]["recorrido"] = round(float(excursion), 1)
                 cola.clear(); continue
             # Evaluamos una ventana sostenida; no basta con un fotograma favorable.
+            en_postura_objetivo = True
             cola.append((t,tr,g)); cola[:]=[z for z in cola if t-z[0]<=.65]
             permanencia = .20
             if len(cola)<3 or t-cola[0][0]<permanencia:
@@ -1744,18 +1767,36 @@ class EvaluadorDirecto(GeometriaOriginal):
             if mostrar_debug and diagnostico is None:
                 self.ultimo_debug=t; print(self.codigo,{'DTW':round(d,4),'geometria':round(g,3),'conjunta':round(s,3),'limite':p['umbral'],'peso_DTW':p['peso_dtw']},flush=True)
             if s<=p['umbral']:
-                self.completado=True; return self._respuesta('verde','Ejercicio realizado correctamente',1.)
+                self.completado = True
+                self.lado_aceptado = lado
+                return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
             if s>p['umbral_rojo']: self.rechazo_dtw=True
-            if self.codigo == "m06" and t - self.racha[lado][0][0] >= .5 and r["estado"] == "gris":
-                return {**r, "mensaje": "Baja el brazo y vuelve a elevarlo un poco hacia atrás."}
-            if self.codigo == "m07" and t - self.racha[lado][0][0] >= .5 and r["estado"] == "gris":
-                return self._respuesta("gris", "Baja el brazo y repite la subida en diagonal desde el reposo.")
-        if not pose_fiable:
+        if not pose_fiable or (movimiento_oculto and not siguiendo_movimiento):
             return self._respuesta("gris", "Mantén visibles las articulaciones del ejercicio.")
-        mensaje=r['mensaje']
-        if mensaje.startswith(('No veo','Mantén visible','Aléjate','Ponte de perfil','Postura correcta','Ejercicio realizado')) or not pix:
-            return self._respuesta('gris','Mantén la postura un instante.' if pix and validos else 'Mantén visibles las articulaciones y comienza desde el reposo.',.85 if validos else 0.)
-        return self._respuesta(r['estado'], mensaje, min(.9,r['fase']), r.get('zona'))
+
+        mensaje = r["mensaje"]
+        if mensaje.startswith(("No veo", "Mantén visible", "Aléjate", "Ponte de perfil")):
+            return self._respuesta("gris", mensaje)
+        en_espera = mensaje.startswith(("Postura correcta", "Ejercicio realizado", "Mantén el brazo hacia atrás",
+                                       "Mantén el brazo elevado en diagonal"))
+        if r["estado"] == "rojo" and not en_espera:
+            return self._respuesta("rojo", mensaje, min(.9, r["fase"]), r.get("zona"))
+        if validos and t - self.racha[lado][0][0] >= .5:
+            repetir = {
+                "m04": "Baja la pierna y vuelve a elevarla hacia delante con la rodilla recta.",
+                "m05": "Baja el brazo y vuelve a elevarlo hacia el lado desde el reposo.",
+                "m06": "Baja el brazo y vuelve a elevarlo un poco hacia atrás.",
+                "m07": "Baja el brazo y vuelve a elevarlo hacia delante desde el reposo.",
+            }
+            return self._respuesta("rojo", repetir[self.codigo])
+        if en_postura_objetivo:
+            # El rojo visual indica que aún falta validar la postura. La
+            # espera por sí sola no cuenta como aviso de error al evaluar.
+            return {**self._respuesta("rojo", "Mantén la postura un instante.", .85),
+                    "aviso_correccion": False}
+        if en_espera or r["estado"] == "verde":
+            mensaje = "Vuelve a la posición inicial y repite el movimiento."
+        return self._respuesta("rojo", mensaje, min(.9, r["fase"]), r.get("zona"))
     def actualizar_brazo_2d(self,pixeles,tiempo_s,mundo=None): return self._paso(super().actualizar_brazo_2d,pixeles,mundo or {},tiempo_s)
     def actualizar_pierna_2d(self,pixeles,tiempo_s): return self._paso(super().actualizar_pierna_2d,pixeles,{},tiempo_s)
     def actualizar_extension_2d(self,pixeles,tiempo_s): return self._paso(super().actualizar_extension_2d,pixeles,{},tiempo_s)

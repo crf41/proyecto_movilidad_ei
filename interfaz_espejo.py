@@ -10,7 +10,10 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
 
-from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto, ACTIVOS_DTW, CICLOS_FLEXION, actualizar_espejo
+from asistente_movilidad import (
+    ACTIVOS_DTW, CICLOS_FLEXION, AsistenteMovilidad, EvaluadorDirecto,
+    actualizar_espejo, pose_evaluable,
+)
 
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
@@ -627,7 +630,7 @@ class Espejo:
         self.ultima_respuesta = {"estado": color}
         self.sincronizar_botones()
 
-    def evaluar_vista(self, correccion, ahora):
+    def evaluar_vista(self, correccion, ahora, fiable=True):
         if not correccion:
             self.vista_incorrecta_desde = None
             self.vista_incorrecta_confirmada = False
@@ -640,11 +643,12 @@ class Espejo:
             # La trayectoria posterior debe empezar con el nuevo encuadre.
             self.directo.iniciar(self.codigo())
             self.vista_incorrecta_confirmada = True
+        rojo = confirmada and fiable and self.codigo() not in CICLOS_FLEXION
         return {
-            "estado": "rojo" if confirmada else "gris",
-            "mensaje": correccion,
+            "estado": "rojo" if rojo else "gris",
+            "mensaje": correccion if fiable else "Mantén visibles las articulaciones del ejercicio.",
             "fase": 0.,
-            "zona": "tronco" if confirmada else None,
+            "zona": "tronco" if rojo else None,
             "completado": False,
         }
 
@@ -655,6 +659,7 @@ class Espejo:
         ok, fotograma = self.camara.read()
         ahora = time.monotonic()
         if not ok:
+            self.video.itemconfigure(self.video_img, image="")
             self.fallos += 1
             if self.estado == "repeticion":
                 self.vista_incorrecta_desde = None
@@ -697,6 +702,8 @@ class Espejo:
         if self.estado == "repeticion":
             codigo = self.codigo()
             correccion = correccion_orientacion(pose, codigo)
+            visibles, mundo = observacion_espejo(pose, ancho, alto, codigo)
+            pixeles.update(visibles)
             preparando_flexion = codigo in CICLOS_FLEXION and not any(
                 ciclo.reposo is not None for ciclo in self.directo.ciclos_flexion.values()
             )
@@ -708,10 +715,9 @@ class Espejo:
                                 if codigo == "m03" else "Ponte de perfil y quédate de pie."),
                 }
             else:
-                respuesta = self.evaluar_vista(correccion, ahora)
+                fiable = not correccion or pose_evaluable(codigo, visibles, mundo, self.directo.hibrido)
+                respuesta = self.evaluar_vista(correccion, ahora, fiable)
             if codigo in ACTIVOS_DTW:
-                visibles, mundo = observacion_espejo(pose, ancho, alto, codigo)
-                pixeles.update(visibles)
                 if respuesta is None:
                     respuesta = actualizar_espejo(self.directo, codigo, visibles, mundo, ahora)
             elif respuesta is None:
@@ -726,7 +732,14 @@ class Espejo:
             self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
 
         espejo = cv.flip(fotograma, 1)
-        dibujar_esqueleto(espejo, pixeles, self.ultima_respuesta.get("estado", "gris"), self.ultima_respuesta.get("zona"), puntos)
+        color_esqueleto = self.ultima_respuesta.get("estado", "gris")
+        if self.estado == "correcto":
+            codigo = self.codigo()
+            visibles, mundo = observacion_espejo(pose, ancho, alto, codigo)
+            if not pose_evaluable(codigo, visibles, mundo, self.directo.hibrido,
+                                   lado=self.directo.lado_aceptado):
+                color_esqueleto = "gris"
+        dibujar_esqueleto(espejo, pixeles, color_esqueleto, self.ultima_respuesta.get("zona"), puntos)
         self.mostrar_fotograma(espejo)
         self.programado = self.ventana.after(10, self.actualizar_video)
 
