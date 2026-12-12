@@ -37,7 +37,7 @@ INSTRUCCIONES = {
     "m05": "Empieza de pie delante de una silla estable. Siéntate lentamente, mantén la postura un instante y vuelve a levantarte.",
     "m06": "Ponte de perfil, con todo el cuerpo visible. Con la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
     "m07": "De frente a la cámara, eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
-    "m08": "Ponte de perfil con la cara o los pies visibles. Lleva el brazo visible unos 20° hacia atrás desde el costado, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
+    "m08": "Ponte de perfil mirando hacia la derecha de la imagen del espejo. Lleva el brazo visible unos 15° hacia atrás desde el costado, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
     "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
     "m10": "De frente a la cámara, empieza con el brazo abajo. Elévalo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal o más de frente. Mantén el codo recto y sostén la postura un segundo.",
 }

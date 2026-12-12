@@ -916,10 +916,8 @@ class EvaluadorDirecto:
             self.desde = None
             return self._respuesta("rojo", mensaje)
 
-        direccion = direccion_perfil(pixeles)
-        if not direccion:
-            self.desde = None
-            return self._respuesta("gris", "Ponte de perfil con la cara o los pies visibles.")
+        # Si la cara y los pies quedan fuera, se usa el perfil que indica la interfaz.
+        direccion = direccion_perfil(pixeles) or 1.
         candidatos = []
         for lado, ids in (("izq", (11, 13, 15, 23)), ("der", (12, 14, 16, 24))):
             if not all(i in pixeles for i in ids):
@@ -1038,10 +1036,10 @@ class EvaluadorDirecto:
         candidatos = [
             medidas for lado in IDS_2D
             if (medidas := medidas_2d("m10", pixeles, mundo, lado)) is not None
-            and np.isfinite([medidas["diagonal"], medidas["tronco"]]).all()
+            and np.isfinite(medidas["diagonal"])
         ]
         if not candidatos:
-            return self._respuesta("gris", "Mantén visibles ambos hombros y el brazo.")
+            return self._respuesta("gris", "Mantén visibles el hombro, el codo y la muñeca del brazo.")
         medidas = max(candidatos, key=lambda f: f["amplitud"])
         if medidas["amplitud"] < 65:
             return self._respuesta("gris", "Eleva el brazo en diagonal hasta la altura del hombro.")
@@ -1104,7 +1102,7 @@ class EvaluadorDirecto:
 GeometriaOriginal = EvaluadorDirecto
 ACTIVOS_DTW = ('m06','m07','m08','m10')
 ELEVACION_MIN_PIERNA = 25.
-EXTENSION_MIN_HOMBRO = 20.
+EXTENSION_MIN_HOMBRO = 15.
 OBJETIVO_2D = {'m06':ELEVACION_MIN_PIERNA,'m07':90.,'m08':30.,'m10':90.}
 IDS_2D = {'izq':(11,13,15,23,25,27),'der':(12,14,16,24,26,28)}
 MAPA_2D = {11:'hombro_izq',12:'hombro_der',13:'codo_izq',14:'codo_der',15:'mano_izq',16:'mano_der',23:'cadera_izq',24:'cadera_der',25:'rodilla_izq',26:'rodilla_der',27:'tobillo_izq',28:'tobillo_der',29:'tobillo_izq',30:'tobillo_der',31:'punta_pie_izq',32:'punta_pie_der',0:'cabeza'}
@@ -1112,15 +1110,18 @@ MAPA_2D = {11:'hombro_izq',12:'hombro_der',13:'codo_izq',14:'codo_der',15:'mano_
 
 def canales_proyectados(codigo, seleccionados):
     """Adaptamos los canales elegidos al lado activo y al plano de observación."""
+    if codigo == "m10":
+        # El plano se comprueba al final. Las caderas pueden quedar fuera de imagen.
+        return ["amplitud", "flexion"], {
+            nombre: "flexion" if "codo_flexion" in nombre else "amplitud"
+            for nombre in seleccionados if "codo_flexion" in nombre or "brazo_elevacion" in nombre
+        }
     mapa = {}
     for nombre in seleccionados:
         if 'tronco' in nombre: destino='tronco'
         elif codigo=='m06' and 'rodilla_flexion' in nombre: destino='flexion'
         elif codigo=='m06' and ('cadera_flexion' in nombre or 'altura' in nombre): destino='amplitud'
         elif codigo!='m06' and 'codo_flexion' in nombre: destino='flexion'
-        elif codigo=='m10' and ('profundidad' in nombre or 'lateral_rel' in nombre):
-            # La dirección del brazo se exige al alcanzar la postura objetivo.
-            continue
         elif codigo!='m06' and ('brazo_elevacion' in nombre or 'brazo_profundidad' in nombre or 'brazo_lateral' in nombre or 'mano_altura' in nombre): destino='amplitud'
         else: continue
         mapa[nombre]=destino
@@ -1138,7 +1139,7 @@ def direccion_perfil(pixeles):
     return np.sign(np.median(indicios)) if indicios else 0.
 
 
-PLANO_ESCAPULAR_MIN = 20.
+PLANO_ESCAPULAR_MIN = 12.
 
 
 def aviso_plano_escapular(diagonal):
@@ -1172,14 +1173,15 @@ def medidas_2d(codigo,pix,mundo,lado):
             flex=float(angulo_entre(muslo,pierna))
         else:
             if codigo == 'm10':
-                if not all(i in pix and i in mundo for i in (h, c, m, 11, 12)):
+                if not all(i in pix and i in mundo for i in (h, c, m)):
                     return None
                 hombro, codo, muneca = (np.asarray(mundo[i], float) for i in (h, c, m))
                 brazo, ante = codo - hombro, muneca - codo
                 if min(np.linalg.norm(brazo), np.linalg.norm(ante)) < 1e-6:
                     return None
                 amp = float(angulo_entre(brazo, np.array([0., 1., 0.])))
-                flex = flexion_escapular(brazo, ante, v(h), v(c), v(m), np.linalg.norm(v(11) - v(12)))
+                ancho = np.linalg.norm(v(11) - v(12)) if 11 in pix and 12 in pix else 0.
+                flex = flexion_escapular(brazo, ante, v(h), v(c), v(m), ancho)
             else:
                 brazo, ante = v(c) - v(h), v(m) - v(c)
                 if min(np.linalg.norm(brazo), np.linalg.norm(ante)) < 8:
@@ -1187,9 +1189,9 @@ def medidas_2d(codigo,pix,mundo,lado):
                 amp = float(angulo_entre(brazo, np.array([0., 1.])))
                 flex = float(angulo_entre(brazo, ante))
             if codigo=='m08':
-                direccion = direccion_perfil(pix)
+                direccion = direccion_perfil(pix) or 1.
                 torso = v(p) - v(h)
-                if not direccion or np.linalg.norm(torso) < 8:
+                if np.linalg.norm(torso) < 8:
                     return None
                 abajo = torso / np.linalg.norm(torso)
                 atras = direccion * np.array([-abajo[1], abajo[0]])
@@ -1199,14 +1201,23 @@ def medidas_2d(codigo,pix,mundo,lado):
             tronco=float(angulo_entre((v(23)+v(24)-v(11)-v(12))/2,np.array([0.,1.])))
         elif h in pix and p in pix: tronco=float(angulo_entre(v(p)-v(h),np.array([0.,1.])))
         diagonal=np.nan
-        if codigo in ('m07','m10') and all(i in mundo for i in (h,c,11,12)):
-            eje=np.asarray(mundo[11],float)-np.asarray(mundo[12],float); eje[1]=0
-            if np.linalg.norm(eje)>1e-8:
-                eje/=np.linalg.norm(eje); frente=np.cross(eje,[0.,1.,0.]); frente*= -1 if frente[2]>0 else 1
-                b=np.asarray(mundo[c])-np.asarray(mundo[h]); diagonal=float(np.degrees(np.arctan2(b@frente,abs(b@eje))))
-                if codigo == 'm07':
-                    diagonal = abs(diagonal)
-
+        if codigo in ("m07", "m10") and h in mundo and c in mundo:
+            eje = np.array([1., 0., 0.])
+            if 11 in mundo and 12 in mundo:
+                hombros = np.asarray(mundo[11], float) - np.asarray(mundo[12], float)
+                hombros[1] = 0.
+                ancho = np.linalg.norm(hombros)
+                if ancho > 1e-8:
+                    eje = hombros / ancho
+            elif codigo == "m07":
+                return dict(amplitud=amp, flexion=flex, tronco=tronco, diagonal=diagonal)
+            frente = np.cross(eje, [0., 1., 0.])
+            if frente[2] > 0:
+                frente = -frente
+            brazo_mundo = np.asarray(mundo[c]) - np.asarray(mundo[h])
+            diagonal = float(np.degrees(np.arctan2(brazo_mundo @ frente, abs(brazo_mundo @ eje))))
+            if codigo == "m07":
+                diagonal = abs(diagonal)
         return dict(amplitud=amp,flexion=flex,tronco=tronco,diagonal=diagonal) if np.isfinite([amp,flex]).all() else None
     except (KeyError,ValueError,ZeroDivisionError): return None
 
@@ -1240,7 +1251,7 @@ def _trayectoria(hist,canales,codigo=None):
     # Solo la excursión principal se hace relativa al reposo. No se resta
     # la flexión inicial del codo, que puede ser poco fiable.
     x[:,0]-=np.median(x[:min(3,len(x)),0]); x[:,0]=np.maximum(x[:,0],0)
-    if codigo == "m10":
+    if codigo in ("m08", "m10"):
         # Comparamos la subida activa. El reposo y la espera en el objetivo
         # varían entre Kinect y webcam y no forman parte del gesto.
         pico = int(np.argmax(x[:, 0]))
@@ -1296,7 +1307,7 @@ def reproducir_espejo(codigo, modelos, pixeles, mundo, tiempos, inicio_desviacio
         puntos = {i: p for i, p in enumerate(xyz) if np.isfinite(p).all()}
         cobertura.append(any(
             (medidas := medidas_2d(codigo, visibles, puntos, lado)) is not None
-            and all(np.isfinite(medidas[k]) for k in set(ev.hibrido["canales"]) | {"tronco"})
+            and all(np.isfinite(medidas[k]) for k in canales_obligatorios(codigo, ev.hibrido))
             for lado in IDS_2D
         ))
         respuesta = actualizar_espejo(ev, codigo, visibles, puntos, float(instante))
@@ -1339,13 +1350,21 @@ def evaluar_hibrido_2d(codigo,modelo,rep):
 LIMITES_CONJUNTOS = {'m06':(ELEVACION_MIN_PIERNA,90.,32.,30.), 'm07':(70.,110.,35.,25.),
                      'm08':(EXTENSION_MIN_HOMBRO,70.,35.,25.), 'm10':(65.,115.,40.,25.)}
 
+def canales_obligatorios(codigo, calibracion):
+    extra = "diagonal" if codigo == "m10" else "tronco"
+    return set(calibracion["canales"]) | {extra}
+
+
 def _geometria_conjunta(codigo,f):
     a,b,c,d=LIMITES_CONJUNTOS[codigo]
     amp,flex,tronco=f['amplitud'],f['flexion'],f['tronco']
     # El margen permite pequeñas desviaciones, no una dirección equivocada.
-    if not np.isfinite([amp,flex,tronco]).all(): return None
-    if amp < max(8.,a-12.) or amp>b+15 or flex>c+20 or tronco>d+15: return None
-    errores=[max(0.,a-amp,amp-b)/15.,max(0.,flex-c)/20.,max(0.,tronco-d)/15.]
+    if not np.isfinite([amp, flex]).all() or (codigo != "m10" and not np.isfinite(tronco)):
+        return None
+    if amp < max(8., a-12.) or amp>b+15 or flex>c+20 or tronco>d+15:
+        return None
+    error_tronco = max(0., tronco-d)/15. if np.isfinite(tronco) else 0.
+    errores = [max(0., a-amp, amp-b)/15., max(0.,flex-c)/20., error_tronco]
     if codigo == 'm06' and amp < ELEVACION_MIN_PIERNA:
         return None
     if codigo == 'm08' and amp < EXTENSION_MIN_HOMBRO:
@@ -1381,11 +1400,9 @@ class EvaluadorDirecto(GeometriaOriginal):
             and (self.ultimo_debug is None or t - self.ultimo_debug >= .5)
         )
         diagnostico = {} if mostrar_debug and self.codigo == "m10" else None
+        requeridas = canales_obligatorios(self.codigo, p)
         for lado in IDS_2D:
             f=medidas_2d(self.codigo,pix,mundo,lado); hist=self.historial[lado]; cola=self.racha[lado]
-            requeridas = set(p['canales']) | {'tronco'}
-            if self.codigo == "m10":
-                requeridas.add("diagonal")
             if diagnostico is not None:
                 diagnostico[lado] = (
                     {"bloqueo": "articulaciones incompletas"} if f is None else
@@ -1400,7 +1417,11 @@ class EvaluadorDirecto(GeometriaOriginal):
             self.ultimo_valido[lado]=t
             reposo=25. if self.codigo in ('m07','m10') else 10.
             if abs(f['amplitud'])<=reposo:
-                if len(hist)>5: hist[:]=[z for z in hist[-3:] if abs(z['amplitud'])<=reposo]
+                if self.codigo == "m08":
+                    if hist and abs(hist[-1]["amplitud"]) > reposo:
+                        hist.clear()
+                elif len(hist)>5:
+                    hist[:]=[z for z in hist[-3:] if abs(z['amplitud'])<=reposo]
                 cola.clear()
             if not hist and abs(f['amplitud'])>reposo:
                 if diagnostico is not None:
@@ -1414,7 +1435,7 @@ class EvaluadorDirecto(GeometriaOriginal):
                 if fuera and desde is not None and t - desde >= .20:
                     self.rechazo_geometria = True
             g=_geometria_conjunta(self.codigo,f); tr=_trayectoria(hist,p['canales'],self.codigo)
-            excursion_minima = {"m06": 18., "m07": 35., "m08": 14., "m10": 35.}[self.codigo]
+            excursion_minima = {"m06": 18., "m07": 35., "m08": 12., "m10": 35.}[self.codigo]
             excursion = f['amplitud'] - np.median([z['amplitud'] for z in hist[:3]])
             if g is None or tr is None or excursion < excursion_minima:
                 if diagnostico is not None:
