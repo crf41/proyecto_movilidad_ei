@@ -1,4 +1,5 @@
 codigo,correctas_aceptadas,incorrectas_aceptadas,sin_decision,cobertura,F1
+m01,0.9,0.45,0.025,0.975,0.6451612903225806
 m05,1.0,0.35,0.0,1.0,0.7878787878787878
 m06,0.7,0.5,0.275,0.725,0.0
 m07,0.5,0.4,0.05,0.95,0.6

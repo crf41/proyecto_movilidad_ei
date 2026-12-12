@@ -10,7 +10,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
 
-from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto, ACTIVOS_DTW, actualizar_espejo
+from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto, ACTIVOS_DTW, CICLOS_FLEXION, actualizar_espejo
 
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
@@ -29,10 +29,10 @@ EJERCICIOS = {
     "m10": "Elevación del brazo en el plano escapular",
 }
 
-EJERCICIOS_DE_PERFIL = {"m05", "m06", "m08"}
+EJERCICIOS_DE_PERFIL = {*CICLOS_FLEXION, "m06", "m08"}
 
 INSTRUCCIONES = {
-    "m01": "De pie, flexiona las rodillas y baja como en una sentadilla. Mantén el tronco estable y la postura final un instante.",
+    "m01": "Encuadra el cuerpo entero. Cuando aparezca «BAJA», flexiona las rodillas y baja de forma controlada. Vuelve a ponerte de pie.",
     "m02": "De pie, eleva un pie como si pasaras por encima de un obstáculo. Mantén el equilibrio y la postura un instante.",
     "m03": "Coloca un pie delante del otro y flexiona las rodillas. Mantén el tronco erguido y la zancada un instante.",
     "m04": "Da un paso lateral y flexiona la rodilla de apoyo. Mantén la postura un instante.",
@@ -155,7 +155,7 @@ def observacion_espejo(pose, ancho, alto, codigo):
     """Devuelve las articulaciones visibles que usa el evaluador del espejo."""
     if not pose.pose_landmarks:
         return {}, {}
-    if codigo in ("m05", "m06"):
+    if codigo in CICLOS_FLEXION or codigo == "m06":
         indices = ARTICULACIONES_PERFIL + (11, 12, 23, 24, 25, 26, 27, 28)
     elif codigo == "m08":
         indices = ARTICULACIONES_BRAZO + ARTICULACIONES_PERFIL
@@ -223,7 +223,7 @@ def correccion_orientacion(pose, codigo):
     return None
 
 
-def perfil_para_silla(pose):
+def perfil_para_flexion(pose):
     eje = eje_orientacion(pose)
     if eje is not None:
         return abs(eje[1]) >= .70
@@ -480,7 +480,7 @@ class Espejo:
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
     def usa_traslacion(self):
-        return self.codigo() in ("m01", "m03", "m04")
+        return self.codigo() in ("m03", "m04")
 
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
@@ -553,10 +553,10 @@ class Espejo:
         self.ultima_respuesta = {}
         self.resultado.configure(text="", fg=SUAVE)
         self.fase.set(0)
-        mensaje = (
-            "Acércate a la silla y quédate de pie, de perfil."
-            if self.codigo() == "m05" else "Empieza el ejercicio."
-        )
+        mensaje = {
+            "m01": "Quédate de pie y de perfil hasta que aparezca «BAJA».",
+            "m05": "Acércate a la silla y quédate de pie, de perfil.",
+        }.get(self.codigo(), "Empieza el ejercicio.")
         self.mostrar_estado("gris", mensaje)
         self.sincronizar_botones()
 
@@ -602,8 +602,8 @@ class Espejo:
             self.fallos += 1
             if self.estado == "repeticion":
                 self.vista_incorrecta_desde = None
-                if self.codigo() == "m05":
-                    self.directo.actualizar_silla({}, ahora)
+                if self.codigo() in CICLOS_FLEXION:
+                    self.directo.actualizar_ciclo_flexion({}, ahora)
                 elif self.codigo() == "m07":
                     self.directo.actualizar_brazo_2d({}, ahora)
                 elif self.codigo() == "m06":
@@ -641,14 +641,15 @@ class Espejo:
         if self.estado == "repeticion":
             codigo = self.codigo()
             correccion = correccion_orientacion(pose, codigo)
-            preparando_silla = codigo == "m05" and not any(
-                ciclo.reposo is not None for ciclo in self.directo.ciclos_silla.values()
+            preparando_flexion = codigo in CICLOS_FLEXION and not any(
+                ciclo.reposo is not None for ciclo in self.directo.ciclos_flexion.values()
             )
-            if preparando_silla and not perfil_para_silla(pose):
-                self.directo.actualizar_silla({}, ahora)
+            if preparando_flexion and not perfil_para_flexion(pose):
+                self.directo.actualizar_ciclo_flexion({}, ahora)
                 respuesta = {
                     "estado": "gris", "fase": 0., "completado": False,
-                    "mensaje": "Acércate a la silla y quédate de pie, de perfil.",
+                    "mensaje": ("Ponte de perfil y quédate de pie."
+                                if codigo == "m01" else "Acércate a la silla y quédate de pie, de perfil."),
                 }
             else:
                 respuesta = self.evaluar_vista(correccion, ahora)
