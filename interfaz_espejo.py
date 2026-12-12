@@ -29,17 +29,24 @@ EJERCICIOS = {
     "m10": "Elevación del brazo en el plano escapular",
 }
 
+EJERCICIOS_DE_PERFIL = {"m05", "m06", "m08"}
+
 INSTRUCCIONES = {
     "m01": "De pie, flexiona las rodillas y baja como en una sentadilla. Mantén el tronco estable y la postura final un instante.",
     "m02": "De pie, eleva un pie como si pasaras por encima de un obstáculo. Mantén el equilibrio y la postura un instante.",
     "m03": "Coloca un pie delante del otro y flexiona las rodillas. Mantén el tronco erguido y la zancada un instante.",
     "m04": "Da un paso lateral y flexiona la rodilla de apoyo. Mantén la postura un instante.",
-    "m05": "Empieza de pie delante de una silla estable. Siéntate lentamente, mantén la postura un instante y vuelve a levantarte.",
-    "m06": "Ponte de perfil, con todo el cuerpo visible. Con la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
-    "m07": "De frente a la cámara, eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
-    "m08": "Ponte de perfil mirando hacia la derecha de la imagen del espejo. Lleva el brazo visible unos 15° hacia atrás desde el costado, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
+    "m05": "Pulsa Listo y acércate a la silla. Quédate de pie, de perfil y con el cuerpo entero visible. Cuando aparezca «SIÉNTATE», baja despacio y vuelve a quedar de pie.",
+    "m06": "Con todo el cuerpo visible y la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
+    "m07": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
+    "m08": "Mira hacia la derecha de la imagen del espejo. Desde el costado, eleva un poco el brazo visible hacia atrás. Mantén el codo recto y el tronco erguido. Mantén la postura un segundo.",
     "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
-    "m10": "De frente a la cámara, empieza con el brazo abajo. Elévalo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal o más de frente. Mantén el codo recto y sostén la postura un segundo.",
+    "m10": "Empieza con el brazo abajo. Elévalo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal o más de frente. Mantén el codo recto y sostén la postura un segundo.",
+}
+
+INSTRUCCIONES = {
+    codigo: f"{'PONTE DE PERFIL' if codigo in EJERCICIOS_DE_PERFIL else 'PONTE DE FRENTE'}\n{texto}"
+    for codigo, texto in INSTRUCCIONES.items()
 }
 
 ARTICULACIONES_MP = {
@@ -148,7 +155,7 @@ def observacion_espejo(pose, ancho, alto, codigo):
     """Devuelve las articulaciones visibles que usa el evaluador del espejo."""
     if not pose.pose_landmarks:
         return {}, {}
-    if codigo == "m06":
+    if codigo in ("m05", "m06"):
         indices = ARTICULACIONES_PERFIL + (11, 12, 23, 24, 25, 26, 27, 28)
     elif codigo == "m08":
         indices = ARTICULACIONES_BRAZO + ARTICULACIONES_PERFIL
@@ -168,6 +175,73 @@ def observacion_espejo(pose, ancho, alto, codigo):
             if i in pixeles and np.isfinite([p.x, p.y, p.z]).all():
                 mundo[i] = (p.x, p.y, p.z)
     return pixeles, mundo
+
+
+def eje_orientacion(pose):
+    """Estima el eje lateral horizontal del tronco cuando es visible."""
+    if not pose.pose_landmarks or not pose.pose_world_landmarks:
+        return None
+
+    imagen = pose.pose_landmarks[0]
+    mundo = pose.pose_world_landmarks[0]
+    ejes = []
+    for izquierda, derecha in ((11, 12), (23, 24)):
+        if not all(
+            imagen[i].visibility >= .55 and 0 <= imagen[i].x <= 1 and 0 <= imagen[i].y <= 1
+            for i in (izquierda, derecha)
+        ):
+            continue
+        a, b = mundo[izquierda], mundo[derecha]
+        eje = np.array([a.x - b.x, a.z - b.z])
+        longitud = np.linalg.norm(eje)
+        if np.isfinite(longitud) and longitud > 1e-6:
+            ejes.append(eje / longitud)
+    if not ejes:
+        return None
+    if len(ejes) == 2 and np.dot(ejes[0], ejes[1]) < .65:
+        return None
+
+    return np.mean(ejes, axis=0)
+
+
+def correccion_orientacion(pose, codigo):
+    """Indica una vista incompatible cuando el eje del cuerpo es fiable."""
+    eje = eje_orientacion(pose)
+    if eje is None:
+        return None
+    x, z = eje
+    if codigo in EJERCICIOS_DE_PERFIL:
+        if abs(x) >= .82:
+            if codigo == "m08":
+                return "Ponte de perfil y mira hacia la derecha de la imagen del espejo."
+            return "Ponte de perfil. Gira el cuerpo para que la cámara te vea desde el lado."
+        # En la imagen reflejada, un eje hacia +Z corresponde a mirar a la izquierda.
+        if codigo == "m08" and z >= .86:
+            return "Gira al otro lado. Mira hacia la derecha de la imagen del espejo."
+    elif x <= .48:
+        return "Ponte de frente. Mira hacia la cámara y gira el pecho hacia ella."
+    return None
+
+
+def perfil_para_silla(pose):
+    eje = eje_orientacion(pose)
+    if eje is not None:
+        return abs(eje[1]) >= .70
+    if not pose.pose_landmarks:
+        return False
+
+    # De perfil puede quedar oculto un hombro. En ese caso basta la cara
+    # de lado cuando la nariz y una oreja se distinguen con claridad.
+    imagen = pose.pose_landmarks[0]
+    nariz = imagen[0]
+    if nariz.visibility < .55 or not (0 <= nariz.x <= 1 and 0 <= nariz.y <= 1):
+        return False
+    orejas = [
+        nariz.x - imagen[i].x for i in (7, 8)
+        if imagen[i].visibility >= .55 and 0 <= imagen[i].x <= 1 and 0 <= imagen[i].y <= 1
+    ]
+    indicios = [delta for delta in orejas if abs(delta) >= .012]
+    return bool(indicios) and (len(orejas) == 1 or all(d * indicios[0] > 0 for d in orejas))
 
 
 def zona_visible(zona, puntos):
@@ -239,7 +313,7 @@ class Espejo:
         self.directo = EvaluadorDirecto(self.asistente.modelos, permanencia=.35)
         self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in ACTIVOS_DTW and i in self.asistente.modelos and self.asistente.modelos[i].get("hibrido_2d", {}).get("habilitado")]
         if not self.opciones:
-            raise ValueError("Ninguno de los cuatro ejercicios tiene calibración DTW válida. Revisa la tabla de validación del notebook y comprueba que has generado el nuevo modelo JSON.")
+            raise ValueError("Ninguno de los ejercicios tiene calibración DTW válida. Revisa la tabla de validación del notebook y comprueba que has generado el nuevo modelo JSON.")
 
         self.camara = None
         self.landmarker = None
@@ -296,6 +370,7 @@ class Espejo:
         self.video.bind("<Configure>", self.centrar_video)
         self.video_img = self.video.create_image(0, 0, anchor="center")
         self.video_texto = self.video.create_text(0, 0, text="Cámara apagada", fill=SUAVE, font=(FUENTE, 22, "bold"))
+        self.sombra_reloj = self.video.create_text(0, 0, text="", fill="#151515", font=(FUENTE, 58, "bold"))
         self.video_reloj = self.video.create_text(0, 0, text="", fill="#ffffff", font=(FUENTE, 58, "bold"))
 
         # Solo los controles tienen un fondo propio; el resto es texto sobre el vídeo.
@@ -344,6 +419,7 @@ class Espejo:
     def centrar_video(self, evento):
         for elemento in (self.video_img, self.video_texto, self.video_reloj):
             self.video.coords(elemento, evento.width / 2, evento.height / 2)
+        self.video.coords(self.sombra_reloj, evento.width / 2 + 3, evento.height / 2 + 3)
         self.colocar_mensajes()
 
     def colocar_mensajes(self):
@@ -353,11 +429,18 @@ class Espejo:
         for etiqueta in (self.titulo_ejercicio, self.instrucciones):
             for item in (etiqueta.item, etiqueta.sombra):
                 self.video.itemconfigure(item, state="normal" if esperando else "hidden")
-        self.titulo_ejercicio.colocar(x, alto - 165)
-        self.instrucciones.configure(wraplength=int(ancho * .82))
-        self.instrucciones.colocar(x, alto - 105)
         self.aviso.configure(wraplength=int(ancho * .85))
-        self.aviso.colocar(x, alto * .38 if self.estado in ("seleccion", "correcto", "finalizado") else alto - (72 if esperando else 100))
+        if esperando:
+            limite_inferior = alto - 22 - self.boton_repeticion.winfo_reqheight() - 12
+            for etiqueta, margen in ((self.aviso, 14), (self.instrucciones, 16), (self.titulo_ejercicio, 0)):
+                etiqueta.configure(wraplength=int(ancho * .82))
+                etiqueta.colocar(x, limite_inferior)
+                caja = self.video.bbox(etiqueta.item, etiqueta.sombra)
+                if caja:
+                    limite_inferior = caja[1] - margen - 2
+        else:
+            y = alto * .38 if self.estado in ("seleccion", "correcto", "finalizado") else alto - 100
+            self.aviso.colocar(x, y)
         mostrar = self.estado == "repeticion"
         for item in (self.fondo_progreso, self.barra_progreso):
             self.video.itemconfigure(item, state="normal" if mostrar else "hidden")
@@ -365,7 +448,9 @@ class Espejo:
         self.video.coords(self.fondo_progreso, x-mitad, alto-89, x+mitad, alto-83)
         self.video.coords(self.barra_progreso, x-mitad, alto-89, x-mitad+2*mitad*max(0,min(100,self.fase.get()))/100, alto-83)
 
-    def mostrar_estado(self, estado, mensaje):
+    def mostrar_estado(self, estado, mensaje, senal_central=""):
+        for item in (self.sombra_reloj, self.video_reloj):
+            self.video.itemconfigure(item, text=senal_central if self.estado == "repeticion" else "")
         gris = "Ejercicio en curso" if self.estado == "repeticion" else "En espera"
         etiqueta = {"gris": gris, "rojo": "Ajustar postura", "verde": "¡Correcto!"}[estado]
         self.indicador.configure(text=etiqueta, fg=COLORES[estado])
@@ -395,7 +480,7 @@ class Espejo:
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
     def usa_traslacion(self):
-        return self.codigo() in ("m01", "m03", "m04", "m05")
+        return self.codigo() in ("m01", "m03", "m04")
 
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
@@ -462,11 +547,17 @@ class Espejo:
 
     def iniciar_repeticion(self, _ahora):
         self.directo.iniciar(self.codigo())
+        self.vista_incorrecta_desde = None
+        self.vista_incorrecta_confirmada = False
         self.estado = "repeticion"
         self.ultima_respuesta = {}
         self.resultado.configure(text="", fg=SUAVE)
         self.fase.set(0)
-        self.mostrar_estado("gris", "Empieza el ejercicio.")
+        mensaje = (
+            "Acércate a la silla y quédate de pie, de perfil."
+            if self.codigo() == "m05" else "Empieza el ejercicio."
+        )
+        self.mostrar_estado("gris", mensaje)
         self.sincronizar_botones()
 
     def terminar_repeticion(self, correcto=False):
@@ -480,6 +571,27 @@ class Espejo:
         self.ultima_respuesta = {"estado": color}
         self.sincronizar_botones()
 
+    def evaluar_vista(self, correccion, ahora):
+        if not correccion:
+            self.vista_incorrecta_desde = None
+            self.vista_incorrecta_confirmada = False
+            return None
+
+        if self.vista_incorrecta_desde is None:
+            self.vista_incorrecta_desde = ahora
+        confirmada = ahora - self.vista_incorrecta_desde >= .25
+        if confirmada and not self.vista_incorrecta_confirmada:
+            # La trayectoria posterior debe empezar con el nuevo encuadre.
+            self.directo.iniciar(self.codigo())
+            self.vista_incorrecta_confirmada = True
+        return {
+            "estado": "rojo" if confirmada else "gris",
+            "mensaje": correccion,
+            "fase": 0.,
+            "zona": "tronco" if confirmada else None,
+            "completado": False,
+        }
+
     def actualizar_video(self):
         self.programado = None
         if self.camara is None:
@@ -489,7 +601,10 @@ class Espejo:
         if not ok:
             self.fallos += 1
             if self.estado == "repeticion":
-                if self.codigo() == "m07":
+                self.vista_incorrecta_desde = None
+                if self.codigo() == "m05":
+                    self.directo.actualizar_silla({}, ahora)
+                elif self.codigo() == "m07":
                     self.directo.actualizar_brazo_2d({}, ahora)
                 elif self.codigo() == "m06":
                     self.directo.actualizar_pierna_2d({}, ahora)
@@ -523,16 +638,30 @@ class Espejo:
             messagebox.showerror("Detección de pose", str(error))
             return
 
-        apto = {"pelvis", "pecho"}.issubset(puntos)
         if self.estado == "repeticion":
-            if self.codigo() in ACTIVOS_DTW:
-                visibles, mundo = observacion_espejo(pose, ancho, alto, self.codigo())
-                pixeles.update(visibles)
-                respuesta = actualizar_espejo(self.directo, self.codigo(), visibles, mundo, ahora)
+            codigo = self.codigo()
+            correccion = correccion_orientacion(pose, codigo)
+            preparando_silla = codigo == "m05" and not any(
+                ciclo.reposo is not None for ciclo in self.directo.ciclos_silla.values()
+            )
+            if preparando_silla and not perfil_para_silla(pose):
+                self.directo.actualizar_silla({}, ahora)
+                respuesta = {
+                    "estado": "gris", "fase": 0., "completado": False,
+                    "mensaje": "Acércate a la silla y quédate de pie, de perfil.",
+                }
             else:
+                respuesta = self.evaluar_vista(correccion, ahora)
+            if codigo in ACTIVOS_DTW:
+                visibles, mundo = observacion_espejo(pose, ancho, alto, codigo)
+                pixeles.update(visibles)
+                if respuesta is None:
+                    respuesta = actualizar_espejo(self.directo, codigo, visibles, mundo, ahora)
+            elif respuesta is None:
+                apto = {"pelvis", "pecho"}.issubset(puntos)
                 respuesta = self.directo.actualizar_3d(puntos, ahora, pose_fiable=apto)
             self.ultima_respuesta = respuesta
-            self.mostrar_estado(respuesta["estado"], respuesta["mensaje"])
+            self.mostrar_estado(respuesta["estado"], respuesta["mensaje"], respuesta.get("senal_central", ""))
             self.fase.set(100 * respuesta["fase"])
             if respuesta["completado"]:
                 self.terminar_repeticion(correcto=True)
@@ -584,6 +713,7 @@ class Espejo:
         self.video.itemconfigure(self.video_img, image="")
         self.video.itemconfigure(self.video_texto, text="Cámara apagada")
         self.video.itemconfigure(self.video_reloj, text="")
+        self.video.itemconfigure(self.sombra_reloj, text="")
         self.foto = None
         self.sincronizar_botones()
 

@@ -1,8 +1,9 @@
 """Detector DTW y avisos de postura para el asistente de movilidad."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
+import os
 
 import numpy as np
 
@@ -939,10 +940,11 @@ class EvaluadorDirecto:
             elif flexion > 35:
                 mensaje = "Estira el codo."
             elif extension < EXTENSION_MIN_HOMBRO:
-                mensaje = "Lleva el brazo más hacia atrás, sin inclinar el tronco."
+                lado_pantalla = "izquierda" if direccion > 0 else "derecha"
+                mensaje = f"Lleva la mano hacia atrás ({lado_pantalla} de la pantalla), con el codo recto."
             elif extension > 70:
                 mensaje = "Baja un poco el brazo, sin forzar."
-            candidatos.append((mensaje is not None, abs(extension-30), lado, mensaje))
+            candidatos.append((mensaje is not None, abs(extension - 15.), lado, mensaje))
         if not candidatos:
             return fallo("Ponte de perfil y mantén visibles el hombro, el codo, la muñeca y la cadera.")
         _, _, lado, mensaje = min(candidatos)
@@ -957,7 +959,7 @@ class EvaluadorDirecto:
         if progreso >= 1. and self.fotogramas_correctos >= 3:
             self.completado = True
             return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
-        return self._respuesta("rojo", "Postura correcta. Mantén el brazo hacia atrás.", progreso)
+        return self._respuesta("gris", "Mantén el brazo hacia atrás un instante.", progreso)
 
     def actualizar_pierna_2d(self, pixeles, tiempo_s):
         """M06: elevación frontal de pierna recta, de perfil."""
@@ -1100,9 +1102,9 @@ class EvaluadorDirecto:
 # DTW sobre las mismas medidas proyectadas que utiliza el espejo.
 # Los límites geométricos originales delimitan la postura objetivo; no dan el verde.
 GeometriaOriginal = EvaluadorDirecto
-ACTIVOS_DTW = ('m06','m07','m08','m10')
+ACTIVOS_DTW = ('m05','m06','m07','m08','m10')
 ELEVACION_MIN_PIERNA = 25.
-EXTENSION_MIN_HOMBRO = 15.
+EXTENSION_MIN_HOMBRO = 10.
 OBJETIVO_2D = {'m06':ELEVACION_MIN_PIERNA,'m07':90.,'m08':30.,'m10':90.}
 IDS_2D = {'izq':(11,13,15,23,25,27),'der':(12,14,16,24,26,28)}
 MAPA_2D = {11:'hombro_izq',12:'hombro_der',13:'codo_izq',14:'codo_der',15:'mano_izq',16:'mano_der',23:'cadera_izq',24:'cadera_der',25:'rodilla_izq',26:'rodilla_der',27:'tobillo_izq',28:'tobillo_der',29:'tobillo_izq',30:'tobillo_der',31:'punta_pie_izq',32:'punta_pie_der',0:'cabeza'}
@@ -1163,13 +1165,17 @@ def medidas_2d(codigo,pix,mundo,lado):
     h,c,m,p,r,t=IDS_2D[lado]
     def v(i): return np.asarray(pix[i],float)
     try:
-        if codigo=='m06':
+        if codigo in ("m05", "m06"):
             muslo=v(r)-v(p); pierna=v(t)-v(r); completa=v(t)-v(p)
             if min(np.linalg.norm(muslo),np.linalg.norm(pierna))<6: return None
-            sentidos=[pix[b][0]-pix[a][0] for a,b in ((29,31),(30,32)) if a in pix and b in pix and abs(pix[b][0]-pix[a][0])>=5]
-            sentidos += [pix[0][0]-pix[i][0] for i in (7,8) if 0 in pix and i in pix and abs(pix[0][0]-pix[i][0])>=8]
-            direccion=1. if not sentidos or np.median(sentidos)>=0 else -1.
-            amp=float(np.degrees(np.arctan2(direccion*completa[0],completa[1])))
+            if codigo == "m05":
+                largo = np.linalg.norm(muslo) + np.linalg.norm(pierna)
+                amp = 100. * completa[1] / -largo
+            else:
+                sentidos=[pix[b][0]-pix[a][0] for a,b in ((29,31),(30,32)) if a in pix and b in pix and abs(pix[b][0]-pix[a][0])>=5]
+                sentidos += [pix[0][0]-pix[i][0] for i in (7,8) if 0 in pix and i in pix and abs(pix[0][0]-pix[i][0])>=8]
+                direccion=1. if not sentidos or np.median(sentidos)>=0 else -1.
+                amp=float(np.degrees(np.arctan2(direccion*completa[0],completa[1])))
             flex=float(angulo_entre(muslo,pierna))
         else:
             if codigo == 'm10':
@@ -1218,7 +1224,12 @@ def medidas_2d(codigo,pix,mundo,lado):
             diagonal = float(np.degrees(np.arctan2(brazo_mundo @ frente, abs(brazo_mundo @ eje))))
             if codigo == "m07":
                 diagonal = abs(diagonal)
-        return dict(amplitud=amp,flexion=flex,tronco=tronco,diagonal=diagonal) if np.isfinite([amp,flex]).all() else None
+        if not np.isfinite([amp, flex]).all():
+            return None
+        medidas = dict(amplitud=amp, flexion=flex, tronco=tronco, diagonal=diagonal)
+        if codigo == "m05":
+            medidas.update(apoyo=v(t), cadera_x=float(v(p)[0]), largo_pierna=largo)
+        return medidas
     except (KeyError,ValueError,ZeroDivisionError): return None
 
 
@@ -1238,19 +1249,35 @@ def proyectar_kinect(codigo,esqueleto):
         for i,n in MAPA_2D.items():
             q=fila[J[n]]
             if not np.isfinite(q).all(): continue
-            horizontal=frente if codigo in ('m06','m08') else lateral
+            horizontal=frente if codigo in ('m05','m06','m08') else lateral
             pix[i]=np.array([q@horizontal,-q[1]])*180+300
             mundo[i]=np.array([q@lateral,-q[1],-q@frente])
         yield pix,mundo
 
 
-def _trayectoria(hist,canales,codigo=None):
+def _trayectoria(hist,canales,codigo=None,muestras_reposo=3):
     if len(hist)<5: return None
     x=np.asarray([[f.get(k,np.nan) for k in canales] for f in hist],float)
     if not np.isfinite(x).all(): return None
     # Solo la excursión principal se hace relativa al reposo. No se resta
     # la flexión inicial del codo, que puede ser poco fiable.
-    x[:,0]-=np.median(x[:min(3,len(x)),0]); x[:,0]=np.maximum(x[:,0],0)
+    x[:,0]-=np.median(x[:muestras_reposo,0]); x[:,0]=np.maximum(x[:,0],0)
+    if codigo == "m05":
+        # El ciclo ya exige un descenso mínimo. Acota los picos para que
+        # la altura de la silla y la oclusión al sentarse pesen menos.
+        x[:, 0] = np.minimum(x[:, 0], 35.)
+        x[:, 1] = np.minimum(x[:, 1], 75.)
+        zona_silla = np.flatnonzero((x[:, 0] >= .85 * x[:, 0].max())
+                                    & (x[:, 1] >= .85 * x[:, 1].max()))
+        if len(zona_silla):
+            inicio_silla, fin_silla = zona_silla[[0, -1]]
+            duracion_sentada = fin_silla - inicio_silla + 1
+            movimiento = len(x) - duracion_sentada
+            # Una pausa larga sentada no debe ocupar casi toda la trayectoria.
+            max_pausa = max(3, movimiento // 3)
+            if duracion_sentada > max_pausa:
+                indices = np.linspace(inicio_silla, fin_silla, max_pausa).round().astype(int)
+                x = np.concatenate((x[:inicio_silla], x[indices], x[fin_silla + 1:]))
     if codigo in ("m08", "m10"):
         # Comparamos la subida activa. El reposo y la espera en el objetivo
         # varían entre Kinect y webcam y no forman parte del gesto.
@@ -1273,7 +1300,7 @@ def _distancia_2d(tr,p,margen):
     # Tolerancias de diseño, seleccionadas después con validación.
     tolerancias=np.asarray(p['tolerancias'])*margen
     for j,k in enumerate(p['canales']):
-        if k in ('flexion','tronco'): delta[...,j]=np.maximum(delta[...,j],0)
+        if k in ('flexion','tronco') and not p.get('ciclo_completo'): delta[...,j]=np.maximum(delta[...,j],0)
         else: delta[...,j]=np.abs(delta[...,j])
     local=np.mean((np.maximum(delta-tolerancias,0)/np.asarray(p['escalas']))**2,axis=-1)
     n=len(x); a=np.full((n+1,n+1,len(refs)),np.inf); a[0,0]=0
@@ -1283,7 +1310,24 @@ def _distancia_2d(tr,p,margen):
     return float(np.mean(np.sort(np.sqrt(a[n,n]/n))[:min(3,len(refs))]))
 
 
+def distancia_silla(trayectoria, modelo):
+    distancia = _distancia_2d(trayectoria, modelo, 1.)
+    tolerancia = modelo.get("tolerancia_tronco_ciclo_estable")
+    if tolerancia is None:
+        return distancia
+
+    descenso, rodilla, tronco = trayectoria.T
+    sentado = (descenso >= 30.) & (rodilla >= 70.)
+    if np.count_nonzero(sentado) < 3 or tronco.max() > 45.:
+        return distancia
+    # Si las piernas y el descenso son claros, admite más variación del
+    # tronco entre la bajada y la subida sin eliminar ese canal del DTW.
+    ajustado = {**modelo, "tolerancias": [*modelo["tolerancias"][:2], tolerancia]}
+    return min(distancia, _distancia_2d(trayectoria, ajustado, 1.))
+
+
 def actualizar_espejo(ev, codigo, pix, mundo, t):
+    if codigo == "m05": return ev.actualizar_silla(pix, t)
     if codigo=='m06': return ev.actualizar_pierna_2d(pix,t)
     if codigo=='m07': return ev.actualizar_brazo_2d(pix,t,mundo)
     if codigo=='m08': return ev.actualizar_extension_2d(pix,t)
@@ -1336,7 +1380,8 @@ def reproducir_espejo(codigo, modelos, pixeles, mundo, tiempos, inicio_desviacio
 
 
 def evaluar_hibrido_2d(codigo,modelo,rep):
-    ev=EvaluadorDirecto({codigo:modelo},permanencia=.35); ev.iniciar(codigo)
+    ev=EvaluadorDirecto({codigo:modelo},permanencia=.35)
+    ev.iniciar(codigo, webcam=False)
     frames=list(proyectar_kinect(codigo,rep['esqueleto']))
     for i,(pix,mundo) in enumerate(frames):
         actualizar_espejo(ev,codigo,pix,mundo,i*rep['duracion']/max(1,len(frames)-1))
@@ -1377,9 +1422,91 @@ def _geometria_conjunta(codigo,f):
         errores.append(max(0., 30. - diag) / 20.)
     return float(np.mean(errores))
 
+@dataclass
+class CicloSilla:
+    historial: list
+    reposo: float | None = None
+    sentada: bool = False
+    ultimo: float | None = None
+    posturas_de_pie: list = field(default_factory=list)
+    webcam: bool = False
+    apoyo_reposo: np.ndarray | None = None
+
+    def reiniciar(self):
+        self.historial.clear()
+        self.posturas_de_pie.clear()
+        self.reposo = None
+        self.sentada = False
+        self.apoyo_reposo = None
+
+    def tomar_reposo(self, medidas, t):
+        self.posturas_de_pie.append((t, medidas))
+        if self.webcam:
+            self.posturas_de_pie[:] = [(instante, f) for instante, f in self.posturas_de_pie
+                                      if t - instante <= .42]
+        else:
+            self.posturas_de_pie[:] = self.posturas_de_pie[-4:]
+        posturas = [f for _, f in self.posturas_de_pie]
+        alturas = [f["amplitud"] for f in posturas]
+        if len(alturas) < 3 or np.ptp(alturas) > 4.:
+            return
+        if self.webcam:
+            if t - self.posturas_de_pie[0][0] < .30:
+                return
+            pies = np.asarray([f["apoyo"] for f in posturas])
+            caderas = [f["cadera_x"] for f in posturas]
+            escala = medidas["largo_pierna"]
+            if np.linalg.norm(np.ptp(pies, axis=0)) > .05 * escala or np.ptp(caderas) > .06 * escala:
+                return
+            self.apoyo_reposo = np.median(pies, axis=0)
+        postura = {k: float(np.median([f[k] for f in posturas]))
+                   for k in ("amplitud", "flexion", "tronco")}
+        self.reposo = postura["amplitud"]
+        self.historial[:] = [postura]
+
+    def actualizar(self, medidas, t, canales):
+        if self.ultimo is not None and t - self.ultimo > .45:
+            self.reiniciar()
+        if medidas is None or not np.isfinite(medidas["tronco"]):
+            if self.reposo is None:
+                self.posturas_de_pie.clear()
+            return None
+        self.ultimo = t
+        altura, rodilla = medidas["amplitud"], medidas["flexion"]
+        de_pie = rodilla <= 24. and altura <= -80.
+        if self.apoyo_reposo is not None:
+            paso = np.linalg.norm(medidas["apoyo"] - self.apoyo_reposo)
+            if paso > .15 * medidas["largo_pierna"]:
+                self.reiniciar()
+        if self.reposo is None:
+            if de_pie:
+                self.tomar_reposo(medidas, t)
+            else:
+                self.posturas_de_pie.clear()
+            return None
+
+        descenso = altura - self.reposo
+        if not self.sentada and de_pie and descenso < 6.:
+            self.tomar_reposo(medidas, t)
+            return None
+        self.historial.append(medidas)
+        if len(self.historial) > 360:
+            self.reiniciar()
+            return None
+        if descenso >= 20. and rodilla >= 45.:
+            self.sentada = True
+        if not self.sentada or not de_pie or descenso > 9.:
+            return None
+        # Cada ciclo conserva la misma referencia estable al empezar y al reintentar.
+        trayectoria = _trayectoria(self.historial, canales, "m05", muestras_reposo=1)
+        self.reiniciar()
+        self.tomar_reposo(medidas, t)
+        return trayectoria
+
+
 class EvaluadorDirecto(GeometriaOriginal):
     """El mismo evaluador causal se utiliza para calibrar y para la cámara."""
-    def iniciar(self,codigo):
+    def iniciar(self, codigo, *, webcam=True):
         super().iniciar(codigo)
         self.hibrido=self.modelo.get('hibrido_2d',{}); self.historial={l:[] for l in IDS_2D}
         self.ultimo_valido={l:None for l in IDS_2D}; self.racha={l:[] for l in IDS_2D}
@@ -1387,8 +1514,59 @@ class EvaluadorDirecto(GeometriaOriginal):
         self.candidatos=[]; self.ultima_puntuacion=None
         self.rechazo_geometria = False
         self.desde_fuera_del_plano = {lado: None for lado in IDS_2D}
+        if codigo == "m05":
+            self.ciclos_silla = {lado: CicloSilla([], webcam=webcam) for lado in IDS_2D}
+            self.rechazo_silla_hasta = None
+
+    def actualizar_silla(self, pixeles, t):
+        if self.completado:
+            return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+        p = self.hibrido
+        if not p.get("habilitado"):
+            return self._respuesta("gris", "Este ejercicio aún no tiene referencias DTW.")
+        visibles, trayectorias = [], []
+        debug = self.ciclos_silla["izq"].webcam and os.getenv("MOVILIDAD_DEBUG") == "1"
+        for lado, ciclo in self.ciclos_silla.items():
+            f = medidas_2d("m05", pixeles, {}, lado)
+            inicio = ciclo.historial[0] if debug and ciclo.historial else {}
+            n = len(ciclo.historial) if debug else 0
+            tr = ciclo.actualizar(f, t, p["canales"])
+            if tr is not None:
+                trayectorias.append((distancia_silla(tr, p), lado, tr, inicio, n + 1))
+            if f is not None and np.isfinite(f["tronco"]):
+                visibles.append(ciclo)
+
+        if trayectorias:
+            distancia, lado, tr, inicio, n = min(trayectorias, key=lambda candidato: candidato[0])
+            self.ultima_distancia = distancia
+            if debug:
+                diagnostico = {
+                    "dtw": round(distancia, 5), "limite": p["umbral"], "lado": lado,
+                    "fotogramas": n, "inicio": {k: round(float(v), 1) for k, v in inicio.items()},
+                    "distancia_por_lado": {v[1]: round(v[0], 5) for v in trayectorias},
+                    "senales": {k: tr[:, i].round(1).tolist() for i, k in enumerate(p["canales"])},
+                }
+                print("M05 DIAGNOSTICO", json.dumps(diagnostico, separators=(",", ":")), flush=True)
+            if distancia <= p["umbral"]:
+                self.completado = True
+                return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
+            self.rechazo_dtw = True
+            self.rechazo_silla_hasta = t + 1.2
+
+        if not visibles:
+            return self._respuesta("gris", "Colócate de perfil con hombro, cadera, rodilla y tobillo visibles.")
+        if self.rechazo_silla_hasta is not None and t < self.rechazo_silla_hasta:
+            return self._respuesta("rojo", "Ciclo completo detectado. La trayectoria quedó fuera del margen de comparación.")
+        if any(ciclo.sentada for ciclo in visibles):
+            return self._respuesta("gris", "Levántate hasta quedar de pie.", .65)
+        if any(ciclo.reposo is not None for ciclo in visibles):
+            respuesta = self._respuesta("gris", "Siéntate despacio y apoya los pies en el suelo.", .20)
+            if not any(len(ciclo.historial) > 1 for ciclo in visibles):
+                respuesta["senal_central"] = "SIÉNTATE"
+            return respuesta
+        return self._respuesta("gris", "Acércate a la silla y quédate de pie, de perfil.")
+
     def _paso(self,metodo,pix,mundo,t):
-        import os
         if self.completado: return self._respuesta('verde','Ejercicio realizado correctamente',1.)
         p=self.hibrido; self.candidatos=[]
         if not p.get('habilitado'): return self._respuesta('gris','Este ejercicio no tiene un ajuste DTW válido.')
@@ -1415,7 +1593,7 @@ class EvaluadorDirecto(GeometriaOriginal):
                 hist.clear(); cola.clear()
                 self.desde_fuera_del_plano[lado] = None
             self.ultimo_valido[lado]=t
-            reposo=25. if self.codigo in ('m07','m10') else 10.
+            reposo = {"m06": 10., "m07": 25., "m08": 6., "m10": 25.}[self.codigo]
             if abs(f['amplitud'])<=reposo:
                 if self.codigo == "m08":
                     if hist and abs(hist[-1]["amplitud"]) > reposo:
@@ -1435,7 +1613,7 @@ class EvaluadorDirecto(GeometriaOriginal):
                 if fuera and desde is not None and t - desde >= .20:
                     self.rechazo_geometria = True
             g=_geometria_conjunta(self.codigo,f); tr=_trayectoria(hist,p['canales'],self.codigo)
-            excursion_minima = {"m06": 18., "m07": 35., "m08": 12., "m10": 35.}[self.codigo]
+            excursion_minima = {"m06": 18., "m07": 35., "m08": 8., "m10": 35.}[self.codigo]
             excursion = f['amplitud'] - np.median([z['amplitud'] for z in hist[:3]])
             if g is None or tr is None or excursion < excursion_minima:
                 if diagnostico is not None:
@@ -1473,6 +1651,8 @@ class EvaluadorDirecto(GeometriaOriginal):
             if s<=p['umbral']:
                 self.completado=True; return self._respuesta('verde','Ejercicio realizado correctamente',1.)
             if s>p['umbral_rojo']: self.rechazo_dtw=True
+            if self.codigo == "m08" and t - self.racha[lado][0][0] >= .5 and r["estado"] == "gris":
+                return {**r, "mensaje": "Baja el brazo y vuelve a elevarlo un poco hacia atrás."}
             if self.codigo == "m10" and t - self.racha[lado][0][0] >= .5 and r["estado"] == "gris":
                 return self._respuesta("gris", "Baja el brazo y repite la subida en diagonal desde el reposo.")
         if not pose_fiable:
@@ -1480,14 +1660,68 @@ class EvaluadorDirecto(GeometriaOriginal):
         mensaje=r['mensaje']
         if mensaje.startswith(('No veo','Mantén visible','Aléjate','Ponte de perfil','Postura correcta','Ejercicio realizado')) or not pix:
             return self._respuesta('gris','Mantén la postura un instante.' if pix and validos else 'Mantén visibles las articulaciones y comienza desde el reposo.',.85 if validos else 0.)
-        return self._respuesta(r['estado'],mensaje,min(.9,r['fase']),r.get('zona'))
+        return self._respuesta(r['estado'], mensaje, min(.9,r['fase']), r.get('zona'))
     def actualizar_brazo_2d(self,pixeles,tiempo_s,mundo=None): return self._paso(super().actualizar_brazo_2d,pixeles,mundo or {},tiempo_s)
     def actualizar_pierna_2d(self,pixeles,tiempo_s): return self._paso(super().actualizar_pierna_2d,pixeles,{},tiempo_s)
     def actualizar_extension_2d(self,pixeles,tiempo_s): return self._paso(super().actualizar_extension_2d,pixeles,{},tiempo_s)
     def actualizar_escapular(self,pixeles,mundo,tiempo_s): return self._paso(super().actualizar_escapular,pixeles,mundo,tiempo_s)
 
 
+def trayectorias_silla(rep, canales):
+    ciclos = {lado: CicloSilla([]) for lado in IDS_2D}
+    n = len(rep["esqueleto"])
+    trayectorias = {}
+    for i, (pixeles, _) in enumerate(proyectar_kinect("m05", rep["esqueleto"])):
+        t = i * rep["duracion"] / max(1, n - 1)
+        for lado, ciclo in ciclos.items():
+            f = medidas_2d("m05", pixeles, {}, lado)
+            tr = ciclo.actualizar(f, t, canales)
+            if tr is not None and lado not in trayectorias:
+                trayectorias[lado] = tr
+    return list(trayectorias.values())
+
+
+def ajustar_silla(modelo, entrenamiento, validacion):
+    canales = ["amplitud", "flexion", "tronco"]
+    p = {"canales": canales, "ciclo_completo": True, "habilitado": False}
+    modelo["hibrido_2d"] = p
+    grupos = defaultdict(list)
+    for rep in entrenamiento:
+        if rep["etiqueta"] == 0:
+            grupos[rep["persona"]].extend(trayectorias_silla(rep, canales))
+    refs = [np.median(series, axis=0) for series in grupos.values() if series]
+    if len(refs) < 2:
+        p["motivo"] = "Faltan ciclos completos de dos participantes."
+        return p
+
+    p.update(plantillas=np.asarray(refs).tolist(), escalas=[50., 95., 45.],
+             tolerancias=[15., 20., 16.], tolerancia_tronco_ciclo_estable=24.)
+    puntuaciones = []
+    for rep in validacion:
+        series = trayectorias_silla(rep, canales)
+        d = min((distancia_silla(tr, p) for tr in series), default=np.inf)
+        puntuaciones.append((rep["etiqueta"], d))
+    buenas = [d for y, d in puntuaciones if y == 0 and np.isfinite(d)]
+    if not buenas or not any(y == 1 for y, _ in puntuaciones):
+        p["motivo"] = "Faltan ciclos correctos completos o desviaciones en validación."
+        return p
+    y, d = (np.asarray(v) for v in zip(*puntuaciones))
+    # La proyección de Kinect y una webcam producen pequeñas diferencias geométricas.
+    minimo_transferencia = .006
+    candidatos = np.unique(np.r_[minimo_transferencia, d[np.isfinite(d) & (d >= minimo_transferencia)]])
+    def calidad(corte):
+        ac, ai = np.mean(d[y == 0] <= corte), np.mean(d[y == 1] <= corte)
+        return ac - ai, ac, -corte
+    umbral = float(max((c for c in candidatos if c >= min(buenas)), key=calidad))
+    p.update(habilitado=True, motivo="", umbral=umbral, margen=1., peso_dtw=1.,
+             correctas_val=float(np.mean(d[y == 0] <= umbral)),
+             incorrectas_val=float(np.mean(d[y == 1] <= umbral)))
+    return p
+
+
 def ajustar_hibrido_2d(codigo,modelo,train,val):
+    if codigo == "m05":
+        return ajustar_silla(modelo, train, val)
     canales,mapa=canales_proyectados(codigo,modelo['canales'])
     p=dict(canales=canales,mapa_seleccion=mapa,habilitado=False,motivo='')
     modelo['hibrido_2d']=p; grupos=defaultdict(list)
@@ -1528,7 +1762,9 @@ def ajustar_hibrido_2d(codigo,modelo,train,val):
             s=np.asarray([min((float(np.max(peso*d/escala+(1-peso)*g)) for d,g in vs),default=np.inf) for vs in datos])
             # Evita exigir una coincidencia casi exacta con las coordenadas Kinect.
             # En M10 se reserva un margen de 0,5 % en la distancia DTW normalizada.
-            suelo = .005 * peso / escala if codigo == "m10" else 0.
+            # Una extensión corta es sensible a pequeños errores de posición.
+            margen_dtw_minimo = {"m08": .01, "m10": .005}.get(codigo, 0.)
+            suelo = margen_dtw_minimo * peso / escala
             for corte in np.unique(np.r_[suelo, s[np.isfinite(s) & (s >= suelo)]]):
                 ac=float(np.mean(s[y==0]<=corte)); ai=float(np.mean(s[y==1]<=corte))
                 utilidad=.5*(ac+1-ai)-.5*max(0.,ai-.10)
