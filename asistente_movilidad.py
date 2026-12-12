@@ -1102,8 +1102,8 @@ class EvaluadorDirecto:
 # DTW sobre las mismas medidas proyectadas que utiliza el espejo.
 # Los límites geométricos originales delimitan la postura objetivo; no dan el verde.
 GeometriaOriginal = EvaluadorDirecto
-CICLOS_FLEXION = {"m01": (30., 65.), "m05": (20., 45.)}
-ACTIVOS_DTW = ("m01", "m05", "m06", "m07", "m08", "m10")
+CICLOS_FLEXION = {"m01": (30., 65.), "m03": (12., 45.), "m04": (32., 38.), "m05": (20., 45.)}
+ACTIVOS_DTW = ("m01", "m03", "m04", "m05", "m06", "m07", "m08", "m10")
 ELEVACION_MIN_PIERNA = 25.
 EXTENSION_MIN_HOMBRO = 10.
 OBJETIVO_2D = {'m06':ELEVACION_MIN_PIERNA,'m07':90.,'m08':30.,'m10':90.}
@@ -1162,7 +1162,40 @@ def flexion_escapular(brazo, antebrazo, hombro, codo, muneca, ancho_hombros):
     return min(flexion_3d, flexion_imagen + 15.)
 
 
+def medidas_zancada(pix, mundo, lado):
+    puntos = (11, 12, 23, 24, 25, 26, 27, 28)
+    if not all(i in pix for i in puntos):
+        return None
+    h1, h2, p1, p2, _, _, t1, t2 = (np.asarray(pix[i], float) for i in puntos)
+    eje = (p1 + p2 - h1 - h2) / 2
+    escala = np.linalg.norm(eje)
+    if not np.isfinite(escala) or escala < 10:
+        return None
+    piernas = ((23, 25, 27), (24, 26, 28))
+    fuente = mundo if all(i in mundo for pierna in piernas for i in pierna) else pix
+    angulos = []
+    for h, r, t in piernas:
+        cadera, rodilla, tobillo = (np.asarray(fuente[i], float) for i in (h, r, t))
+        angulos.append(float(angulo_entre(rodilla - cadera, tobillo - rodilla)))
+    if not np.isfinite(angulos).all():
+        return None
+
+    i = 0 if lado == "izq" else 1
+    apoyo, opuesto = (t1, t2) if i == 0 else (t2, t1)
+    centro_pies = (t1[0] + t2[0]) / 2
+    centro_cadera = (p1[0] + p2[0]) / 2
+    direccion = np.sign(apoyo[0] - opuesto[0])
+    proporcion = 100. / escala
+    return dict(amplitud=abs(t1[0] - t2[0]) * proporcion,
+                flexion=angulos[i], opuesta=angulos[1 - i],
+                tronco=float(angulo_entre(eje, np.array([0., 1.]))),
+                traslado=direccion * (centro_cadera - centro_pies) * proporcion,
+                apoyo=opuesto, cadera_x=centro_cadera, largo_pierna=escala * 1.8)
+
+
 def medidas_2d(codigo,pix,mundo,lado):
+    if codigo == "m04":
+        return medidas_zancada(pix, mundo, lado)
     h,c,m,p,r,t=IDS_2D[lado]
     def v(i): return np.asarray(pix[i],float)
     try:
@@ -1230,6 +1263,14 @@ def medidas_2d(codigo,pix,mundo,lado):
         medidas = dict(amplitud=amp, flexion=flex, tronco=tronco, diagonal=diagonal)
         if codigo in CICLOS_FLEXION:
             medidas.update(apoyo=v(t), cadera_x=float(v(p)[0]), largo_pierna=largo)
+        if codigo == "m03":
+            otro_tobillo = 28 if t == 27 else 27
+            if otro_tobillo not in pix:
+                return None
+            distancia_pies = v(t)[0] - v(otro_tobillo)[0]
+            direccion = direccion_perfil(pix)
+            medidas["pies_separados"] = abs(distancia_pies) >= .16 * largo
+            medidas["pie_adelantado"] = not direccion or distancia_pies * direccion >= 0.
         return medidas
     except (KeyError,ValueError,ZeroDivisionError): return None
 
@@ -1250,7 +1291,7 @@ def proyectar_kinect(codigo,esqueleto):
         for i,n in MAPA_2D.items():
             q=fila[J[n]]
             if not np.isfinite(q).all(): continue
-            horizontal = frente if codigo in CICLOS_FLEXION or codigo in ('m06','m08') else lateral
+            horizontal = frente if codigo in ('m01','m03','m05','m06','m08') else lateral
             pix[i]=np.array([q@horizontal,-q[1]])*180+300
             mundo[i]=np.array([q@lateral,-q[1],-q@frente])
         yield pix,mundo
@@ -1263,10 +1304,25 @@ def _trayectoria(hist,canales,codigo=None,muestras_reposo=3):
     # Solo la excursión principal se hace relativa al reposo. No se resta
     # la flexión inicial del codo, que puede ser poco fiable.
     x[:,0]-=np.median(x[:muestras_reposo,0]); x[:,0]=np.maximum(x[:,0],0)
-    if codigo in CICLOS_FLEXION:
+    if codigo == "m04":
+        # El ciclo ya comprueba distancia y carga mínimas. DTW compara
+        # la forma del paso y de la transferencia, no el tamaño del paso.
+        for columna in (1, 3):
+            x[:, columna] = np.maximum(0., x[:, columna] - x[0, columna])
+        # En un paso lateral la separación aumenta y luego se recoge.
+        # Suprime caídas de seguimiento de tobillos en la zona de carga.
+        apoyo = int(np.argmax(x[:, 3]))
+        x[:apoyo + 1, 0] = np.maximum.accumulate(x[:apoyo + 1, 0])
+        x[apoyo:, 0] = np.maximum.accumulate(x[apoyo:, 0][::-1])[::-1]
+        for columna, escala in ((0, 100.), (1, 70.), (3, 50.)):
+            recorrido = np.percentile(x[:, columna], 90)
+            if recorrido <= 1e-6:
+                return None
+            x[:, columna] = np.minimum(x[:, columna] / recorrido, 1.) * escala
+    if codigo in ("m01", "m03", "m05"):
         # El ciclo ya exige un descenso mínimo. Acota los picos para que
         # la altura de la silla y la oclusión al sentarse pesen menos.
-        tope_descenso, tope_rodilla = (42., 100.) if codigo == "m01" else (35., 75.)
+        tope_descenso, tope_rodilla = {"m01": (42., 100.), "m03": (32., 85.), "m05": (35., 75.)}[codigo]
         x[:, 0] = np.minimum(x[:, 0], tope_descenso)
         x[:, 1] = np.minimum(x[:, 1], tope_rodilla)
         zona_silla = np.flatnonzero((x[:, 0] >= .85 * x[:, 0].max())
@@ -1302,7 +1358,7 @@ def _distancia_2d(tr,p,margen):
     # Tolerancias de diseño, seleccionadas después con validación.
     tolerancias=np.asarray(p['tolerancias'])*margen
     for j,k in enumerate(p['canales']):
-        if k in ('flexion','tronco') and not p.get('ciclo_completo'): delta[...,j]=np.maximum(delta[...,j],0)
+        if (k in ('flexion','tronco') and not p.get('ciclo_completo')) or (k == 'tronco' and p.get('zancada_lateral')): delta[...,j]=np.maximum(delta[...,j],0)
         else: delta[...,j]=np.abs(delta[...,j])
     local=np.mean((np.maximum(delta-tolerancias,0)/np.asarray(p['escalas']))**2,axis=-1)
     n=len(x); a=np.full((n+1,n+1,len(refs)),np.inf); a[0,0]=0
@@ -1338,7 +1394,7 @@ def distancia_ciclo_flexion(trayectoria, modelo):
 
 
 def actualizar_espejo(ev, codigo, pix, mundo, t):
-    if codigo in CICLOS_FLEXION: return ev.actualizar_ciclo_flexion(pix, t)
+    if codigo in CICLOS_FLEXION: return ev.actualizar_ciclo_flexion(pix, t, mundo)
     if codigo=='m06': return ev.actualizar_pierna_2d(pix,t)
     if codigo=='m07': return ev.actualizar_brazo_2d(pix,t,mundo)
     if codigo=='m08': return ev.actualizar_extension_2d(pix,t)
@@ -1461,7 +1517,8 @@ class CicloFlexion:
             self.posturas_de_pie[:] = self.posturas_de_pie[-4:]
         posturas = [f for _, f in self.posturas_de_pie]
         alturas = [f["amplitud"] for f in posturas]
-        if len(alturas) < 3 or np.ptp(alturas) > 4.:
+        dispersion = 12. if self.codigo == "m04" else 4.
+        if len(alturas) < 3 or np.ptp(alturas) > dispersion:
             return
         if self.webcam:
             if t - self.posturas_de_pie[0][0] < .30:
@@ -1472,8 +1529,10 @@ class CicloFlexion:
             if np.linalg.norm(np.ptp(pies, axis=0)) > .05 * escala or np.ptp(caderas) > .06 * escala:
                 return
             self.apoyo_reposo = np.median(pies, axis=0)
-        postura = {k: float(np.median([f[k] for f in posturas]))
-                   for k in ("amplitud", "flexion", "tronco")}
+        claves = ("amplitud", "flexion", "tronco", "traslado") if self.codigo == "m04" else (
+            "amplitud", "flexion", "tronco"
+        )
+        postura = {k: float(np.median([f[k] for f in posturas])) for k in claves}
         self.reposo = postura["amplitud"]
         self.historial[:] = [postura]
 
@@ -1486,8 +1545,14 @@ class CicloFlexion:
                 self.posturas_de_pie.clear()
             return None
         self.ultimo = t
+        en_linea = self.codigo == "m03"
+        pies_en_linea = not en_linea or (medidas["pies_separados"] and medidas["pie_adelantado"])
         altura, rodilla = medidas["amplitud"], medidas["flexion"]
-        de_pie = rodilla <= 24. and altura <= -80.
+        lateral = self.codigo == "m04"
+        de_pie = (
+            max(rodilla, medidas["opuesta"]) <= 34. and abs(medidas["traslado"]) <= 35.
+            if lateral else pies_en_linea and rodilla <= (32. if en_linea else 24.) and altura <= -80.
+        )
         if self.apoyo_reposo is not None:
             paso = np.linalg.norm(medidas["apoyo"] - self.apoyo_reposo)
             if paso > .15 * medidas["largo_pierna"]:
@@ -1500,19 +1565,29 @@ class CicloFlexion:
             return None
 
         descenso = altura - self.reposo
-        if not self.profundidad_alcanzada and de_pie and descenso < 6.:
-            if self.codigo == "m01" and len(self.historial) >= 5:
+        margen_reposo = 10. if lateral else 6.
+        if not self.profundidad_alcanzada and de_pie and descenso < margen_reposo:
+            if self.codigo != "m05" and len(self.historial) >= 5:
                 self.recorrido_insuficiente = any(f["amplitud"] - self.reposo >= 8. for f in self.historial)
-            self.tomar_reposo(medidas, t)
+            if lateral:
+                # Abrir los pies puede empezar con las rodillas rectas.
+                # La separación inicial debe mantenerse hasta el siguiente ciclo.
+                self.historial[:] = self.historial[:1]
+            else:
+                self.tomar_reposo(medidas, t)
             return None
         self.historial.append(medidas)
         if len(self.historial) > 360:
             self.reiniciar()
             return None
         minimo_descenso, minima_flexion = CICLOS_FLEXION[self.codigo]
-        if descenso >= minimo_descenso and rodilla >= minima_flexion:
+        carga_lateral = not lateral or (
+            medidas["traslado"] >= 12. and rodilla - medidas["opuesta"] >= 12.
+        )
+        if descenso >= minimo_descenso and rodilla >= minima_flexion and carga_lateral:
             self.profundidad_alcanzada = True
-        if not self.profundidad_alcanzada or not de_pie or descenso > 9.:
+        margen_retorno = 28. if lateral else 9.
+        if not self.profundidad_alcanzada or not de_pie or descenso > margen_retorno:
             return None
         # Cada ciclo conserva la misma referencia estable al empezar y al reintentar.
         trayectoria = _trayectoria(self.historial, canales, self.codigo, muestras_reposo=1)
@@ -1536,7 +1611,7 @@ class EvaluadorDirecto(GeometriaOriginal):
             self.rechazo_flexion_hasta = None
             self.mensaje_rechazo_flexion = ""
 
-    def actualizar_ciclo_flexion(self, pixeles, t):
+    def actualizar_ciclo_flexion(self, pixeles, t, mundo=None):
         if self.completado:
             return self._respuesta("verde", "Ejercicio realizado correctamente", 1.)
         p = self.hibrido
@@ -1545,7 +1620,7 @@ class EvaluadorDirecto(GeometriaOriginal):
         visibles, trayectorias = [], []
         debug = self.ciclos_flexion["izq"].webcam and os.getenv("MOVILIDAD_DEBUG") == "1"
         for lado, ciclo in self.ciclos_flexion.items():
-            f = medidas_2d(self.codigo, pixeles, {}, lado)
+            f = medidas_2d(self.codigo, pixeles, mundo or {}, lado)
             inicio = ciclo.historial[0] if debug and ciclo.historial else {}
             n = len(ciclo.historial) if debug else 0
             tr = ciclo.actualizar(f, t, p["canales"])
@@ -1576,30 +1651,44 @@ class EvaluadorDirecto(GeometriaOriginal):
         ):
             self.rechazo_geometria = True
             self.rechazo_flexion_hasta = t + 1.2
-            self.mensaje_rechazo_flexion = "Baja un poco más flexionando las rodillas y vuelve a ponerte de pie."
+            self.mensaje_rechazo_flexion = (
+                "Da un paso lateral y lleva el peso sobre la rodilla que flexionas."
+                if self.codigo == "m04" else "Baja un poco más flexionando las rodillas y vuelve a ponerte de pie."
+            )
 
         if not visibles:
-            return self._respuesta("gris", "Colócate de perfil con hombro, cadera, rodilla y tobillo visibles.")
+            mensaje = (
+                "Ponte de frente y mantén los dos pies y las rodillas en el encuadre."
+                if self.codigo == "m04" else "Colócate de perfil con hombro, cadera, rodilla y tobillo visibles."
+            )
+            return self._respuesta("gris", mensaje)
         if self.rechazo_flexion_hasta is not None and t < self.rechazo_flexion_hasta:
             return self._respuesta("rojo", self.mensaje_rechazo_flexion)
         if any(ciclo.profundidad_alcanzada for ciclo in visibles):
             respuesta = self._respuesta("gris", "Vuelve a ponerte de pie de forma controlada.", .65)
-            if self.codigo == "m01":
+            if self.codigo in ("m01", "m03"):
                 respuesta["senal_central"] = "SUBE"
+            elif self.codigo == "m04":
+                respuesta["mensaje"] = "Vuelve a juntar los pies y queda de pie."
+                respuesta["senal_central"] = "VUELVE AL CENTRO"
             return respuesta
         if any(ciclo.reposo is not None for ciclo in visibles):
-            mensaje = (
-                "Baja despacio flexionando las rodillas, con los pies apoyados."
-                if self.codigo == "m01" else "Siéntate despacio y apoya los pies en el suelo."
-            )
+            mensaje, aviso = {
+                "m01": ("Baja despacio flexionando las rodillas, con los pies apoyados.", "BAJA"),
+                "m03": ("Flexiona las rodillas sin cambiar los pies de sitio.", "BAJA"),
+                "m04": ("Da un paso lateral y flexiona la rodilla de ese lado.", "PASO LATERAL"),
+                "m05": ("Siéntate despacio y apoya los pies en el suelo.", "SIÉNTATE"),
+            }[self.codigo]
             respuesta = self._respuesta("gris", mensaje, .20)
             if not any(len(ciclo.historial) > 1 for ciclo in visibles):
-                respuesta["senal_central"] = "BAJA" if self.codigo == "m01" else "SIÉNTATE"
+                respuesta["senal_central"] = aviso
             return respuesta
-        mensaje = (
-            "Quédate de pie, de perfil y con los pies visibles."
-            if self.codigo == "m01" else "Acércate a la silla y quédate de pie, de perfil."
-        )
+        mensaje = {
+            "m01": "Quédate de pie, de perfil y con los pies visibles.",
+            "m03": "Coloca un pie delante del otro y quédate de pie, de perfil.",
+            "m04": "Quédate de pie, de frente y con los pies visibles.",
+            "m05": "Acércate a la silla y quédate de pie, de perfil.",
+        }[self.codigo]
         return self._respuesta("gris", mensaje)
 
     def actualizar_silla(self, pixeles, t):
@@ -1710,10 +1799,10 @@ def trayectorias_ciclo_flexion(codigo, rep, canales):
     ciclos = {lado: CicloFlexion([], codigo) for lado in IDS_2D}
     n = len(rep["esqueleto"])
     trayectorias = {}
-    for i, (pixeles, _) in enumerate(proyectar_kinect(codigo, rep["esqueleto"])):
+    for i, (pixeles, mundo) in enumerate(proyectar_kinect(codigo, rep["esqueleto"])):
         t = i * rep["duracion"] / max(1, n - 1)
         for lado, ciclo in ciclos.items():
-            f = medidas_2d(codigo, pixeles, {}, lado)
+            f = medidas_2d(codigo, pixeles, mundo, lado)
             tr = ciclo.actualizar(f, t, canales)
             if tr is not None and lado not in trayectorias:
                 trayectorias[lado] = tr
@@ -1722,6 +1811,8 @@ def trayectorias_ciclo_flexion(codigo, rep, canales):
 
 def ajustar_ciclo_flexion(codigo, modelo, entrenamiento, validacion):
     canales = ["amplitud", "flexion", "tronco"]
+    if codigo == "m04":
+        canales.append("traslado")
     p = {"canales": canales, "ciclo_completo": True, "habilitado": False}
     modelo["hibrido_2d"] = p
     grupos = defaultdict(list)
@@ -1737,10 +1828,13 @@ def ajustar_ciclo_flexion(codigo, modelo, entrenamiento, validacion):
              tolerancias=[15., 20., 16.])
     if codigo == "m05":
         p["tolerancia_tronco_ciclo_estable"] = 24.
-    else:
-        # No exige una pausa prolongada en el fondo de la sentadilla.
+    elif codigo == "m01":
         p.update(tolerancia_tronco_ciclo_estable=34., limite_tronco_ciclo_estable=60.,
                  referencia_tronco_ciclo_estable=36., muestras_zona_profunda=2)
+    elif codigo == "m04":
+        p.update(zancada_lateral=True, escalas=[100., 70., 40., 50.], tolerancias=[32., 24., 16., 22.])
+    elif codigo == "m03":
+        p.update(escalas=[42., 85., 45.], tolerancias=[13., 20., 16.])
     puntuaciones = []
     for rep in validacion:
         series = trayectorias_ciclo_flexion(codigo, rep, canales)
@@ -1752,7 +1846,7 @@ def ajustar_ciclo_flexion(codigo, modelo, entrenamiento, validacion):
         return p
     y, d = (np.asarray(v) for v in zip(*puntuaciones))
     # La proyección de Kinect y una webcam producen pequeñas diferencias geométricas.
-    minimo_transferencia = .006
+    minimo_transferencia = .016 if codigo == "m04" else .006
     candidatos = np.unique(np.r_[minimo_transferencia, d[np.isfinite(d) & (d >= minimo_transferencia)]])
     def calidad(corte):
         ac, ai = np.mean(d[y == 0] <= corte), np.mean(d[y == 1] <= corte)

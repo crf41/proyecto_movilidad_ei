@@ -29,13 +29,13 @@ EJERCICIOS = {
     "m10": "Elevación del brazo en el plano escapular",
 }
 
-EJERCICIOS_DE_PERFIL = {*CICLOS_FLEXION, "m06", "m08"}
+EJERCICIOS_DE_PERFIL = {"m01", "m03", "m05", "m06", "m08"}
 
 INSTRUCCIONES = {
     "m01": "Encuadra el cuerpo entero. Cuando aparezca «BAJA», flexiona las rodillas y baja de forma controlada. Vuelve a ponerte de pie.",
     "m02": "De pie, eleva un pie como si pasaras por encima de un obstáculo. Mantén el equilibrio y la postura un instante.",
-    "m03": "Coloca un pie delante del otro y flexiona las rodillas. Mantén el tronco erguido y la zancada un instante.",
-    "m04": "Da un paso lateral y flexiona la rodilla de apoyo. Mantén la postura un instante.",
+    "m03": "Encuadra los dos pies y coloca uno delante del otro. Cuando aparezca «BAJA», flexiona las rodillas. Luego vuelve a ponerte de pie con los pies en el mismo sitio.",
+    "m04": "Encuadra los dos pies y empieza de pie. Cuando aparezca «PASO LATERAL», da un paso hacia un lado, flexiona esa rodilla y vuelve al centro.",
     "m05": "Pulsa Listo y acércate a la silla. Quédate de pie, de perfil y con el cuerpo entero visible. Cuando aparezca «SIÉNTATE», baja despacio y vuelve a quedar de pie.",
     "m06": "Con todo el cuerpo visible y la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
     "m07": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
@@ -169,8 +169,9 @@ def observacion_espejo(pose, ancho, alto, codigo):
             pixeles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
 
     mundo = {}
-    if codigo in ("m07", "m10") and pose.pose_world_landmarks:
-        for i in (11, 12, 13, 14, 15, 16):
+    if codigo in ("m04", "m07", "m10") and pose.pose_world_landmarks:
+        indices_mundo = (23, 24, 25, 26, 27, 28) if codigo == "m04" else (11, 12, 13, 14, 15, 16)
+        for i in indices_mundo:
             p = pose.pose_world_landmarks[0][i]
             if i in pixeles and np.isfinite([p.x, p.y, p.z]).all():
                 mundo[i] = (p.x, p.y, p.z)
@@ -480,7 +481,7 @@ class Espejo:
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
     def usa_traslacion(self):
-        return self.codigo() in ("m03", "m04")
+        return False
 
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
@@ -555,6 +556,8 @@ class Espejo:
         self.fase.set(0)
         mensaje = {
             "m01": "Quédate de pie y de perfil hasta que aparezca «BAJA».",
+            "m03": "Coloca un pie delante del otro y espera a que aparezca «BAJA».",
+            "m04": "Quédate de pie y de frente hasta que aparezca «PASO LATERAL».",
             "m05": "Acércate a la silla y quédate de pie, de perfil.",
         }.get(self.codigo(), "Empieza el ejercicio.")
         self.mostrar_estado("gris", mensaje)
@@ -644,12 +647,12 @@ class Espejo:
             preparando_flexion = codigo in CICLOS_FLEXION and not any(
                 ciclo.reposo is not None for ciclo in self.directo.ciclos_flexion.values()
             )
-            if preparando_flexion and not perfil_para_flexion(pose):
+            if preparando_flexion and codigo in EJERCICIOS_DE_PERFIL and not perfil_para_flexion(pose):
                 self.directo.actualizar_ciclo_flexion({}, ahora)
                 respuesta = {
                     "estado": "gris", "fase": 0., "completado": False,
-                    "mensaje": ("Ponte de perfil y quédate de pie."
-                                if codigo == "m01" else "Acércate a la silla y quédate de pie, de perfil."),
+                    "mensaje": ("Acércate a la silla y quédate de pie, de perfil."
+                                if codigo == "m05" else "Ponte de perfil y quédate de pie."),
                 }
             else:
                 respuesta = self.evaluar_vista(correccion, ahora)
