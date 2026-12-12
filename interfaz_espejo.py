@@ -10,7 +10,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
 
-from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto
+from asistente_movilidad import AsistenteMovilidad, EvaluadorDirecto, ACTIVOS_DTW, actualizar_espejo
 
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
@@ -35,11 +35,11 @@ INSTRUCCIONES = {
     "m03": "Coloca un pie delante del otro y flexiona las rodillas. Mantén el tronco erguido y la zancada un instante.",
     "m04": "Da un paso lateral y flexiona la rodilla de apoyo. Mantén la postura un instante.",
     "m05": "Empieza de pie delante de una silla estable. Siéntate lentamente, mantén la postura un instante y vuelve a levantarte.",
-    "m06": "Ponte de perfil, con todo el cuerpo visible. Eleva una pierna hacia delante con la rodilla recta y mantén la postura un segundo, sin forzar.",
-    "m07": "De frente a la cámara, eleva un brazo hacia el lado, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
-    "m08": "Ponte de perfil, mirando hacia la derecha de la imagen del espejo. Lleva el brazo visible hacia atrás, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
+    "m06": "Ponte de perfil, con todo el cuerpo visible. Con la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
+    "m07": "De frente a la cámara, eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
+    "m08": "Ponte de perfil con la cara o los pies visibles. Lleva el brazo visible unos 20° hacia atrás desde el costado, con el codo recto y el tronco erguido. Mantén la postura un segundo.",
     "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
-    "m10": "De frente a la cámara, eleva un brazo hasta la altura del hombro, en diagonal unos 30-45° hacia delante. Estira el codo y mantén la postura un segundo.",
+    "m10": "De frente a la cámara, empieza con el brazo abajo. Elévalo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal o más de frente. Mantén el codo recto y sostén la postura un segundo.",
 }
 
 ARTICULACIONES_MP = {
@@ -140,6 +140,36 @@ def adaptar_pose(resultado, ancho, alto, fov, usa_traslacion):
     return pixeles, puntos
 
 
+ARTICULACIONES_BRAZO = (11, 12, 13, 14, 15, 16, 23, 24)
+ARTICULACIONES_PERFIL = (0, 7, 8, 29, 30, 31, 32)
+
+
+def observacion_espejo(pose, ancho, alto, codigo):
+    """Devuelve las articulaciones visibles que usa el evaluador del espejo."""
+    if not pose.pose_landmarks:
+        return {}, {}
+    if codigo == "m06":
+        indices = ARTICULACIONES_PERFIL + (11, 12, 23, 24, 25, 26, 27, 28)
+    elif codigo == "m08":
+        indices = ARTICULACIONES_BRAZO + ARTICULACIONES_PERFIL
+    else:
+        indices = ARTICULACIONES_BRAZO
+    pixeles = {}
+    umbral = .25 if codigo == "m06" else .35
+    for i in indices:
+        p = pose.pose_landmarks[0][i]
+        if p.visibility >= umbral and 0 <= p.x <= 1 and 0 <= p.y <= 1:
+            pixeles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
+
+    mundo = {}
+    if codigo in ("m07", "m10") and pose.pose_world_landmarks:
+        for i in (11, 12, 13, 14, 15, 16):
+            p = pose.pose_world_landmarks[0][i]
+            if i in pixeles and np.isfinite([p.x, p.y, p.z]).all():
+                mundo[i] = (p.x, p.y, p.z)
+    return pixeles, mundo
+
+
 def zona_visible(zona, puntos):
     if zona == "tronco":
         return TRONCO
@@ -206,10 +236,10 @@ class Espejo:
         self.ventana = ventana
         self.args = argumentos
         self.asistente = AsistenteMovilidad.desde_json(argumentos.modelo)
-        self.directo = EvaluadorDirecto(self.asistente.modelos)
-        self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in self.asistente.modelos]
+        self.directo = EvaluadorDirecto(self.asistente.modelos, permanencia=.35)
+        self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in ACTIVOS_DTW and i in self.asistente.modelos and self.asistente.modelos[i].get("hibrido_2d", {}).get("habilitado")]
         if not self.opciones:
-            raise ValueError("El modelo de movilidad no contiene ejercicios compatibles.")
+            raise ValueError("Ninguno de los cuatro ejercicios tiene calibración DTW válida. Revisa la tabla de validación del notebook y comprueba que has generado el nuevo modelo JSON.")
 
         self.camara = None
         self.landmarker = None
@@ -469,8 +499,8 @@ class Espejo:
                     self.directo.actualizar_escapular({}, {}, ahora)
                 else:
                     self.directo.actualizar_3d({}, ahora, pose_fiable=False)
-                self.ultima_respuesta = {"estado": "rojo"}
-                self.mostrar_estado("rojo", "Se ha perdido la imagen de la cámara.")
+                self.ultima_respuesta = {"estado": "gris"}
+                self.mostrar_estado("gris", "Se ha perdido la imagen de la cámara.")
             if self.fallos >= 20:
                 self.detener_camara()
                 self.mostrar_estado("gris", "La cámara dejó de enviar imágenes. Vuelve a abrirla.")
@@ -495,28 +525,10 @@ class Espejo:
 
         apto = {"pelvis", "pecho"}.issubset(puntos)
         if self.estado == "repeticion":
-            if self.codigo() in ("m06", "m07", "m08", "m10"):
-                visibles = {}
-                if pose.pose_landmarks:
-                    for i in ((0, 7, 8, 11, 12, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32) if self.codigo() == "m06" else (11, 12, 13, 14, 15, 16, 23, 24)):
-                        p = pose.pose_landmarks[0][i]
-                        if p.visibility >= (.25 if self.codigo() == "m06" else .35) and np.isfinite([p.x, p.y]).all() and 0 <= p.x <= 1 and 0 <= p.y <= 1:
-                            visibles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
+            if self.codigo() in ACTIVOS_DTW:
+                visibles, mundo = observacion_espejo(pose, ancho, alto, self.codigo())
                 pixeles.update(visibles)
-                if self.codigo() == "m07":
-                    respuesta = self.directo.actualizar_brazo_2d(visibles, ahora)
-                elif self.codigo() == "m06":
-                    respuesta = self.directo.actualizar_pierna_2d(visibles, ahora)
-                elif self.codigo() == "m08":
-                    respuesta = self.directo.actualizar_extension_2d(visibles, ahora)
-                else:
-                    mundo = {}
-                    if pose.pose_world_landmarks:
-                        for i in (11, 12, 13, 14, 15, 16):
-                            p = pose.pose_world_landmarks[0][i]
-                            if i in visibles and np.isfinite([p.x, p.y, p.z]).all():
-                                mundo[i] = (p.x, p.y, p.z)
-                    respuesta = self.directo.actualizar_escapular(visibles, mundo, ahora)
+                respuesta = actualizar_espejo(self.directo, self.codigo(), visibles, mundo, ahora)
             else:
                 respuesta = self.directo.actualizar_3d(puntos, ahora, pose_fiable=apto)
             self.ultima_respuesta = respuesta
