@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
 import cv2 as cv
 import numpy as np
@@ -18,30 +18,24 @@ MODELO_POSE = RAIZ / "pose_landmarker_lite.task"
 
 EJERCICIOS = {
     "m01": "Sentadilla profunda",
-    "m02": "Paso sobre un obstáculo",
-    "m03": "Zancada en línea",
-    "m04": "Zancada lateral",
-    "m05": "Sentarse y levantarse",
-    "m06": "Elevación de pierna recta de pie",
-    "m07": "Elevación lateral del brazo",
-    "m08": "Extensión de hombro de pie",
-    "m09": "Rotación interna y externa del hombro",
-    "m10": "Elevación del brazo en el plano escapular",
+    "m02": "Zancada lateral",
+    "m03": "Sentarse y levantarse",
+    "m04": "Elevación de pierna recta de pie",
+    "m05": "Elevación lateral del brazo",
+    "m06": "Extensión de hombro de pie",
+    "m07": "Elevación del brazo hacia delante",
 }
 
-EJERCICIOS_DE_PERFIL = {"m01", "m03", "m05", "m06", "m08"}
+EJERCICIOS_DE_PERFIL = {"m01", "m03", "m04", "m06"}
 
 INSTRUCCIONES = {
-    "m01": "Encuadra el cuerpo entero. Cuando aparezca «BAJA», flexiona las rodillas y baja de forma controlada. Vuelve a ponerte de pie.",
-    "m02": "De pie, eleva un pie como si pasaras por encima de un obstáculo. Mantén el equilibrio y la postura un instante.",
-    "m03": "Encuadra los dos pies y coloca uno delante del otro. Cuando aparezca «BAJA», flexiona las rodillas. Luego vuelve a ponerte de pie con los pies en el mismo sitio.",
-    "m04": "Encuadra los dos pies y empieza de pie. Cuando aparezca «PASO LATERAL», da un paso hacia un lado, flexiona esa rodilla y vuelve al centro.",
-    "m05": "Pulsa Listo y acércate a la silla. Quédate de pie, de perfil y con el cuerpo entero visible. Cuando aparezca «SIÉNTATE», baja despacio y vuelve a quedar de pie.",
-    "m06": "Con todo el cuerpo visible y la rodilla recta, eleva una pierna unos 25° hacia delante desde la vertical y mantén la postura un segundo, sin forzar.",
-    "m07": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
-    "m08": "Mira hacia la derecha de la imagen del espejo. Desde el costado, eleva un poco el brazo visible hacia atrás. Mantén el codo recto y el tronco erguido. Mantén la postura un segundo.",
-    "m09": "Flexiona el codo y gira el antebrazo sin inclinar el tronco. Mantén la posición final un instante.",
-    "m10": "Empieza con el brazo abajo. Elévalo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal o más de frente. Mantén el codo recto y sostén la postura un segundo.",
+    "m01": "Pulsa Listo y cuando aparezca «BAJA», baja de forma controlada en la sentadilla. Vuelve a ponerte de pie cuando aparezca «SUBE».",
+    "m02": "Pulsa Listo y cuando aparezca «PASO LATERAL», da un paso hacia un lado y flexiona esa rodilla. Vuelve al centro cuando se indique.",
+    "m03": "Pulsa Listo y acércate a la silla. Quédate de pie, de perfil y con el cuerpo entero visible. Cuando aparezca «SIÉNTATE», baja despacio a la silla y levántate.",
+    "m04": "Con todo el cuerpo visible y la rodilla recta, eleva una pierna hacia delante y mantén la postura unos segundos",
+    "m05": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
+    "m06": "De perfil eleva un poco el brazo visible hacia atrás. Mantén el codo recto y el tronco erguido. Mantén la postura un segundo.",
+    "m07": "Eleva el brazo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal. Mantén el codo recto un instante.",
 }
 
 INSTRUCCIONES = {
@@ -59,14 +53,15 @@ BRAZOS = {11: ((11, 13), (13, 15)), 12: ((12, 14), (14, 16))}
 PIERNAS = {27: ((23, 25), (25, 27)), 28: ((24, 26), (26, 28))}
 ENLACES = TRONCO + BRAZOS[11] + BRAZOS[12] + PIERNAS[27] + PIERNAS[28]
 
-COLORES = {"gris": "#b2bfd2", "verde": "#72e0ab", "rojo": "#ff8294"}
+COLORES = {"gris": "#b2c5d6", "verde": "#86edd1", "rojo": "#ff9d9a"}
 COLOR_VIDEO = {estado: tuple(bytes.fromhex(color[1:])[::-1]) for estado, color in COLORES.items()}
-FONDO = "#111625"
-PANEL = "#1b2234"
-PANEL_ALT = "#151b2b"
-TEXTO = "#f3f5fa"
-SUAVE = "#bec8db"
-ACENTO = "#cbb5f7"
+FONDO = "#08131f"
+PANEL = "#102332"
+PANEL_ALT = "#182f41"
+BORDE = "#345265"
+TEXTO = "#f4f9ff"
+SUAVE = "#c2d4e4"
+ACENTO = "#9ce9d9"
 UMBRAL_VISIBILIDAD = .55
 FUENTE = "Segoe UI"
 
@@ -155,22 +150,22 @@ def observacion_espejo(pose, ancho, alto, codigo):
     """Devuelve las articulaciones visibles que usa el evaluador del espejo."""
     if not pose.pose_landmarks:
         return {}, {}
-    if codigo in CICLOS_FLEXION or codigo == "m06":
+    if codigo in CICLOS_FLEXION or codigo == "m04":
         indices = ARTICULACIONES_PERFIL + (11, 12, 23, 24, 25, 26, 27, 28)
-    elif codigo == "m08":
+    elif codigo == "m06":
         indices = ARTICULACIONES_BRAZO + ARTICULACIONES_PERFIL
     else:
         indices = ARTICULACIONES_BRAZO
     pixeles = {}
-    umbral = .25 if codigo == "m06" else .35
+    umbral = .25 if codigo == "m04" else .35
     for i in indices:
         p = pose.pose_landmarks[0][i]
         if p.visibility >= umbral and 0 <= p.x <= 1 and 0 <= p.y <= 1:
             pixeles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
 
     mundo = {}
-    if codigo in ("m04", "m07", "m10") and pose.pose_world_landmarks:
-        indices_mundo = (23, 24, 25, 26, 27, 28) if codigo == "m04" else (11, 12, 13, 14, 15, 16)
+    if codigo in ("m02", "m05", "m07") and pose.pose_world_landmarks:
+        indices_mundo = (23, 24, 25, 26, 27, 28) if codigo == "m02" else (11, 12, 13, 14, 15, 16)
         for i in indices_mundo:
             p = pose.pose_world_landmarks[0][i]
             if i in pixeles and np.isfinite([p.x, p.y, p.z]).all():
@@ -213,11 +208,11 @@ def correccion_orientacion(pose, codigo):
     x, z = eje
     if codigo in EJERCICIOS_DE_PERFIL:
         if abs(x) >= .82:
-            if codigo == "m08":
+            if codigo == "m06":
                 return "Ponte de perfil y mira hacia la derecha de la imagen del espejo."
             return "Ponte de perfil. Gira el cuerpo para que la cámara te vea desde el lado."
         # En la imagen reflejada, un eje hacia +Z corresponde a mirar a la izquierda.
-        if codigo == "m08" and z >= .86:
+        if codigo == "m06" and z >= .86:
             return "Gira al otro lado. Mira hacia la derecha de la imagen del espejo."
     elif x <= .48:
         return "Ponte de frente. Mira hacia la cámara y gira el pecho hacia ella."
@@ -325,6 +320,9 @@ class Espejo:
         self.ultima_respuesta = {}
         self.foto = None
         self.pantalla_completa = True
+        self.camara_fallida = False
+        self.mensaje_visible = None
+        self.tamano_canvas = None
 
         self.ventana.title("Espejo de movilidad")
         self.ventana.configure(background=FONDO)
@@ -343,139 +341,195 @@ class Espejo:
         self.ventana.attributes("-fullscreen", True)
 
     def crear_interfaz(self):
-        estilo = ttk.Style(self.ventana)
-        estilo.theme_use("clam")
-        self.ventana.option_add("*TCombobox*Listbox.font", (FUENTE, 18))
-        estilo.configure(
-            "Espejo.TCombobox",
-            fieldbackground=PANEL_ALT,
-            foreground=TEXTO,
-            background=PANEL_ALT,
-            darkcolor=PANEL_ALT,
-            lightcolor=PANEL_ALT,
-            padding=15,
-            arrowsize=22,
-        )
-        estilo.map("Espejo.TCombobox", fieldbackground=[("readonly", PANEL_ALT)], foreground=[("readonly", TEXTO)])
-        estilo.configure(
-            "Espejo.Horizontal.TProgressbar",
-            troughcolor="#2a3248",
-            background=ACENTO,
-            bordercolor="#2a3248",
-            lightcolor=ACENTO,
-            darkcolor=ACENTO,
-        )
-
-        self.video = tk.Canvas(self.ventana, bg="#0a0e17", highlightthickness=0)
+        self.video = tk.Canvas(self.ventana, bg=FONDO, highlightthickness=0)
         self.video.pack(fill="both", expand=True)
         self.video.bind("<Configure>", self.centrar_video)
         self.video_img = self.video.create_image(0, 0, anchor="center")
-        self.video_texto = self.video.create_text(0, 0, text="Cámara apagada", fill=SUAVE, font=(FUENTE, 22, "bold"))
-        self.sombra_reloj = self.video.create_text(0, 0, text="", fill="#151515", font=(FUENTE, 58, "bold"))
-        self.video_reloj = self.video.create_text(0, 0, text="", fill="#ffffff", font=(FUENTE, 58, "bold"))
+        self.panel = self.video.create_polygon(0, 0, 0, 0, 0, 0, smooth=True, splinesteps=20,
+                                               fill=PANEL, outline=BORDE, width=2)
+        self.sombra_reloj = self.video.create_text(0, 0, text="", fill=FONDO, justify="center")
+        self.video_reloj = self.video.create_text(0, 0, text="", fill=ACENTO, justify="center")
 
-        # Solo los controles tienen un fondo propio; el resto es texto sobre el vídeo.
-        self.ejercicio = ttk.Combobox(self.ventana, values=self.opciones, state="readonly",
-                                      style="Espejo.TCombobox", font=(FUENTE, 20), width=48)
-        self.ejercicio.set("Selecciona un ejercicio")
-        self.ejercicio.place(relx=.5, rely=.5, anchor="center", relwidth=.82)
-        self.ejercicio.bind("<<ComboboxSelected>>", self.cambiar_ejercicio)
-        self.boton_camara = self.boton(self.ventana, "Cerrar cámara", self.conmutar_camara)
-        self.boton_camara.place(relx=1, x=-20, y=20, anchor="ne")
-        self.boton_repeticion = self.boton(self.ventana, "Listo", self.conmutar_repeticion, principal=True)
-        self.boton_repeticion.place(relx=.5, rely=1, y=-22, anchor="s")
+        self.ejercicio = tk.StringVar(value="")
+        self.selector = tk.Frame(self.ventana, bg=PANEL)
+        self.botones_ejercicio = []
+        for opcion in self.opciones:
+            boton = tk.Button(
+                self.selector, text=opcion, command=lambda valor=opcion: self.seleccionar_ejercicio(valor),
+                bg=PANEL_ALT, fg=TEXTO, activebackground=ACENTO, activeforeground=FONDO,
+                anchor="w", justify="left", padx=13, pady=5, borderwidth=0,
+                highlightthickness=1, highlightbackground=PANEL_ALT, highlightcolor=ACENTO,
+                relief="flat", cursor="hand2",
+            )
+            boton.pack(fill="x", pady=(0, 5))
+            self.botones_ejercicio.append(boton)
 
-        self.titulo_ejercicio = TextoSobreEspejo(self.video, "", font=(FUENTE, 18, "bold"))
-        self.instrucciones = TextoSobreEspejo(self.video, "", font=(FUENTE, 15, "bold"))
-        self.aviso = TextoSobreEspejo(self.video, "Abre la cámara para empezar.", font=(FUENTE, 22, "bold"))
-        # Se conservan las referencias usadas por la lógica de estados, sin duplicar mensajes.
-        self.indicador = TextoSobreEspejo(self.video)
-        self.resultado = TextoSobreEspejo(self.video)
-        for etiqueta in (self.indicador, self.resultado):
-            self.video.itemconfigure(etiqueta.item, state="hidden")
-            self.video.itemconfigure(etiqueta.sombra, state="hidden")
-        self.fase = tk.DoubleVar(value=0)
-        self.fondo_progreso = self.video.create_rectangle(0, 0, 0, 0, fill="#303030", outline="")
-        self.barra_progreso = self.video.create_rectangle(0, 0, 0, 0, fill=COLORES["verde"], outline="")
-        self.fase.trace_add("write", lambda *_: self.colocar_mensajes())
-
-    @staticmethod
-    def boton(padre, texto, accion, principal=False):
-        return tk.Button(
-            padre,
-            text=texto,
-            command=accion,
-            font=(FUENTE, 11, "bold"),
-            bg=ACENTO if principal else "#303b55",
-            fg=FONDO if principal else TEXTO,
-            activebackground="#e2d5fe" if principal else "#43516e",
-            activeforeground=FONDO if principal else TEXTO,
-            relief="flat",
-            padx=16,
-            pady=8,
-            cursor="hand2",
-            borderwidth=0,
+        self.boton_repeticion = self.boton("Listo", self.conmutar_repeticion)
+        self.boton_reintentar = self.boton("Reintentar cámara", self.abrir_camara)
+        self.boton_salir = tk.Button(
+            self.ventana, text="×", command=self.cerrar, font=(FUENTE, -26, "bold"),
+            bg=PANEL_ALT, fg=TEXTO, activebackground="#793845", activeforeground="#ffffff",
+            relief="flat", borderwidth=0, highlightthickness=1,
+            highlightbackground=BORDE, highlightcolor=TEXTO, cursor="hand2",
         )
 
-    def centrar_video(self, evento):
-        for elemento in (self.video_img, self.video_texto, self.video_reloj):
-            self.video.coords(elemento, evento.width / 2, evento.height / 2)
-        self.video.coords(self.sombra_reloj, evento.width / 2 + 3, evento.height / 2 + 3)
+        self.titulo_ejercicio = TextoSobreEspejo(self.video)
+        self.orientacion = TextoSobreEspejo(self.video, fg=ACENTO)
+        self.instrucciones = TextoSobreEspejo(self.video, fg=SUAVE)
+        self.aviso = TextoSobreEspejo(self.video, "Iniciando la cámara…")
+        self.fase = tk.DoubleVar(value=0)
+        self.fondo_progreso = self.video.create_rectangle(0, 0, 0, 0, fill=BORDE, outline="")
+        self.barra_progreso = self.video.create_rectangle(0, 0, 0, 0, fill=ACENTO, outline="")
+        self.fase.trace_add("write", lambda *_: self.actualizar_progreso())
+
+    def boton(self, texto, accion):
+        return tk.Button(
+            self.ventana, text=texto, command=accion, font=(FUENTE, -25, "bold"),
+            bg=ACENTO, fg=FONDO, activebackground="#c0f7eb", activeforeground=FONDO,
+            relief="flat", padx=27, pady=10, cursor="hand2", borderwidth=0,
+            highlightthickness=2, highlightbackground=PANEL, highlightcolor=TEXTO,
+        )
+
+    def situar_panel(self, item, x1, y1, x2, y2, radio=22):
+        r = min(radio, (x2-x1)/2, (y2-y1)/2)
+        self.video.coords(item, x1+r, y1, x2-r, y1, x2, y1, x2, y1+r,
+                          x2, y2-r, x2, y2, x2-r, y2, x1+r, y2,
+                          x1, y2, x1, y2-r, x1, y1+r, x1, y1)
+
+    def mostrar_texto(self, etiqueta, visible):
+        for item in (etiqueta.item, etiqueta.sombra):
+            self.video.itemconfigure(item, state="normal" if visible else "hidden")
+
+    def centrar_video(self, _evento):
         self.colocar_mensajes()
+
+    @staticmethod
+    def ancho_panel(ancho):
+        return min(540, max(365, int(ancho * .34)))
+
+    def ajustar_tipografia(self, ancho, alto, ancho_panel, ancho_camara):
+        tamano = (ancho, alto)
+        if tamano == self.tamano_canvas:
+            return
+        self.tamano_canvas = tamano
+        escala = min(ancho / 1200, alto / 700)
+        def fuente(base, minimo, maximo, peso="bold"):
+            return FUENTE, -int(max(minimo, min(maximo, base * escala))), peso
+
+        self.titulo_ejercicio.configure(font=fuente(37, 27, 47))
+        self.orientacion.configure(font=fuente(29, 23, 36))
+        self.instrucciones.configure(font=fuente(26, 21, 33, "normal"))
+        self.aviso.configure(font=fuente(33, 25, 45))
+        fuente_central = fuente(72, 49, 102)
+        for item in (self.sombra_reloj, self.video_reloj):
+            self.video.itemconfigure(item, font=fuente_central, width=int(ancho_camara * .90))
+        fuente_control = fuente(27, 22, 36)
+        for boton in (self.boton_repeticion, self.boton_reintentar):
+            boton.configure(font=fuente_control)
+        for boton in self.botones_ejercicio:
+            boton.configure(font=fuente(22, 19, 28), wraplength=ancho_panel - 70)
 
     def colocar_mensajes(self):
         ancho, alto = self.video.winfo_width(), self.video.winfo_height()
-        x = ancho / 2
-        esperando = self.estado == "lista"
-        for etiqueta in (self.titulo_ejercicio, self.instrucciones):
-            for item in (etiqueta.item, etiqueta.sombra):
-                self.video.itemconfigure(item, state="normal" if esperando else "hidden")
-        self.aviso.configure(wraplength=int(ancho * .85))
-        if esperando:
-            limite_inferior = alto - 22 - self.boton_repeticion.winfo_reqheight() - 12
-            for etiqueta, margen in ((self.aviso, 14), (self.instrucciones, 16), (self.titulo_ejercicio, 0)):
-                etiqueta.configure(wraplength=int(ancho * .82))
-                etiqueta.colocar(x, limite_inferior)
-                caja = self.video.bbox(etiqueta.item, etiqueta.sombra)
+        if ancho <= 1 or alto <= 1:
+            return
+
+        ancho_panel = self.ancho_panel(ancho)
+        ancho_camara = ancho - ancho_panel - 22
+        izquierda = ancho_camara + 9
+        derecha = ancho - 12
+        x = (izquierda + derecha) / 2
+        centro_camara = ancho_camara / 2
+        interior = ancho_panel - 44
+        self.ajustar_tipografia(ancho, alto, ancho_panel, ancho_camara)
+        self.situar_panel(self.panel, izquierda, 12, derecha, alto-12)
+        self.boton_salir.place(x=derecha-14, y=22, anchor="ne", width=42, height=39)
+        self.boton_salir.lift()
+        self.video.coords(self.video_img, centro_camara, alto/2)
+        self.video.coords(self.video_reloj, centro_camara, alto/2)
+        self.video.coords(self.sombra_reloj, centro_camara+3, alto/2+4)
+
+        lista = self.estado == "lista"
+        en_curso = self.estado == "repeticion"
+        seleccion = self.estado in ("seleccion", "correcto", "finalizado")
+        for etiqueta in (self.titulo_ejercicio, self.orientacion, self.instrucciones):
+            self.mostrar_texto(etiqueta, lista)
+            if lista:
+                etiqueta.configure(wraplength=interior)
+        self.mostrar_texto(self.aviso, not lista)
+        self.aviso.configure(wraplength=interior)
+
+        if lista or en_curso:
+            y_boton = alto - 34
+            self.boton_repeticion.place(x=x, y=y_boton, anchor="s")
+            limite = y_boton - self.boton_repeticion.winfo_reqheight() - 22
+            if lista:
+                grupo = ((self.instrucciones, 14), (self.orientacion, 16), (self.titulo_ejercicio, 0))
+                # Centra el conjunto entre el borde superior y el botón. El
+                # alto real incluye las líneas envueltas para cada ejercicio.
+                alturas = []
+                for etiqueta, margen in grupo:
+                    caja = self.video.bbox(etiqueta.item, etiqueta.sombra)
+                    alturas.append((caja[3] - caja[1] if caja else 0) + margen)
+                limite = (limite + min(limite, sum(alturas) + 52.)) / 2
+                for etiqueta, margen in grupo:
+                    etiqueta.colocar(x, limite)
+                    caja = self.video.bbox(etiqueta.item, etiqueta.sombra)
+                    if caja:
+                        limite = caja[1] - margen
+            else:
+                self.aviso.colocar(x, alto*.53)
+                caja = self.video.bbox(self.aviso.item, self.aviso.sombra)
                 if caja:
-                    limite_inferior = caja[1] - margen - 2
+                    self.aviso.colocar(x, min(limite-25, alto*.50 + (caja[3]-caja[1])/2))
+                self.video.coords(self.fondo_progreso, x-interior*.40, limite-7, x+interior*.40, limite)
+        elif seleccion:
+            self.aviso.colocar(x, alto*.19)
+            caja = self.video.bbox(self.aviso.item, self.aviso.sombra)
+            fin_titulo = alto*.19
+            if caja:
+                # Deja el título completo por debajo del botón de salir
+                # antes de colocar la lista de ejercicios bajo el mensaje.
+                if caja[1] < 72:
+                    self.aviso.colocar(x, fin_titulo + 72 - caja[1])
+                    caja = self.video.bbox(self.aviso.item, self.aviso.sombra)
+                fin_titulo = caja[3]
+            self.selector.place(x=x, y=fin_titulo+18, anchor="n", width=interior)
+        elif self.camara_fallida:
+            self.aviso.colocar(x, alto*.46)
+            self.boton_reintentar.place(x=x, y=alto*.55, anchor="n")
         else:
-            y = alto * .38 if self.estado in ("seleccion", "correcto", "finalizado") else alto - 100
-            self.aviso.colocar(x, y)
-        mostrar = self.estado == "repeticion"
+            self.aviso.colocar(x, alto*.49)
+
         for item in (self.fondo_progreso, self.barra_progreso):
-            self.video.itemconfigure(item, state="normal" if mostrar else "hidden")
-        mitad = min(150, ancho * .2)
-        self.video.coords(self.fondo_progreso, x-mitad, alto-89, x+mitad, alto-83)
-        self.video.coords(self.barra_progreso, x-mitad, alto-89, x-mitad+2*mitad*max(0,min(100,self.fase.get()))/100, alto-83)
+            self.video.itemconfigure(item, state="normal" if en_curso else "hidden")
+        self.actualizar_progreso()
+
+    def actualizar_progreso(self):
+        x1,y1,x2,y2 = self.video.coords(self.fondo_progreso)
+        fraccion = max(0., min(1., self.fase.get() / 100.))
+        self.video.coords(self.barra_progreso, x1, y1, x1 + (x2-x1)*fraccion, y2)
 
     def mostrar_estado(self, estado, mensaje, senal_central=""):
+        central = senal_central if self.estado == "repeticion" else ""
+        visible = self.estado, estado, mensaje, central
+        if visible == self.mensaje_visible:
+            return
+        self.mensaje_visible = visible
         for item in (self.sombra_reloj, self.video_reloj):
-            self.video.itemconfigure(item, text=senal_central if self.estado == "repeticion" else "")
-        gris = "Ejercicio en curso" if self.estado == "repeticion" else "En espera"
-        etiqueta = {"gris": gris, "rojo": "Ajustar postura", "verde": "¡Correcto!"}[estado]
-        self.indicador.configure(text=etiqueta, fg=COLORES[estado])
+            self.video.itemconfigure(item, text=central)
         self.aviso.configure(text=mensaje, fg=COLORES[estado] if estado != "gris" else TEXTO)
         self.colocar_mensajes()
 
     def sincronizar_botones(self):
-        ocupado = self.estado == "repeticion"
-        self.ejercicio.configure(state="readonly")
-        if self.estado in ("seleccion", "correcto", "finalizado"):
-            self.ejercicio.set("Selecciona un ejercicio")
-            self.ejercicio.place(relx=.5, rely=.5, anchor="center", relwidth=.82)
-        else:
-            self.ejercicio.place_forget()
-        if self.estado in ("lista", "repeticion"):
-            self.boton_repeticion.place(relx=.5, rely=1, y=-22, anchor="s")
-        else:
+        if self.estado not in ("seleccion", "correcto", "finalizado"):
+            self.selector.place_forget()
+        if self.estado not in ("lista", "repeticion"):
             self.boton_repeticion.place_forget()
+        if self.estado != "apagada" or not self.camara_fallida:
+            self.boton_reintentar.place_forget()
+        self.boton_repeticion.configure(text="Finalizar ejercicio" if self.estado == "repeticion" else "Listo")
         self.colocar_mensajes()
-        self.boton_camara.configure(text="Cerrar cámara" if self.camara is not None else "Abrir cámara")
-        self.boton_repeticion.configure(
-            text="Finalizar ejercicio" if self.estado == "repeticion" else "Listo",
-            state="disabled" if self.estado == "apagada" else "normal",
-        )
 
     def codigo(self):
         return self.ejercicio.get().split(" · ", 1)[0].lower()
@@ -483,31 +537,34 @@ class Espejo:
     def usa_traslacion(self):
         return False
 
+    def seleccionar_ejercicio(self, opcion):
+        self.ejercicio.set(opcion)
+        self.cambiar_ejercicio(None)
+
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
         self.ultima_respuesta = {}
         self.titulo_ejercicio.configure(text=EJERCICIOS[self.codigo()])
-        self.instrucciones.configure(text=INSTRUCCIONES[self.codigo()])
-        self.resultado.configure(text="", fg=SUAVE, font=(FUENTE, 13, "bold"))
+        orientacion, instrucciones = INSTRUCCIONES[self.codigo()].split("\n", 1)
+        self.orientacion.configure(text=orientacion)
+        self.instrucciones.configure(text=instrucciones)
         if self.camara is not None:
             self.estado = "lista"
         self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
         self.sincronizar_botones()
 
-    def conmutar_camara(self):
-        if self.camara is not None:
-            self.detener_camara()
-            self.mostrar_estado("gris", "Cámara cerrada.")
-        else:
-            self.abrir_camara()
-
     def abrir_camara(self):
         if self.camara is not None:
             return
         if not self.args.pose.is_file():
+            self.detener_camara()
+            self.mostrar_estado("rojo", "No se encuentra el modelo de pose.")
             messagebox.showerror("Falta MediaPipe", f"No encuentro el modelo de pose:\n{self.args.pose}")
             return
 
+        self.camara_fallida = False
+        self.sincronizar_botones()
+        self.mostrar_estado("gris", "Iniciando la cámara…")
         try:
             import mediapipe as mp
             opciones = mp.tasks.vision.PoseLandmarkerOptions(
@@ -524,6 +581,7 @@ class Espejo:
             self.camara.set(cv.CAP_PROP_FRAME_HEIGHT, 480)
         except (ImportError, OSError, RuntimeError, ValueError, AttributeError, cv.error) as error:
             self.detener_camara()
+            self.mostrar_estado("rojo", "No se pudo iniciar la cámara.")
             messagebox.showerror("Cámara o detector de pose", str(error))
             return
 
@@ -531,9 +589,7 @@ class Espejo:
         self.ventana.focus_set()
         self.ultimo_timestamp = -1
         self.fallos = 0
-        self.video.itemconfigure(self.video_texto, text="")
-        self.resultado.configure(text="", fg=SUAVE)
-        self.mostrar_estado("gris", "Selecciona el ejercicio que quieres realizar.")
+        self.mostrar_estado("gris", "Espejo de movilidad")
         self.sincronizar_botones()
         self.programado = self.ventana.after(10, self.actualizar_video)
 
@@ -552,13 +608,11 @@ class Espejo:
         self.vista_incorrecta_confirmada = False
         self.estado = "repeticion"
         self.ultima_respuesta = {}
-        self.resultado.configure(text="", fg=SUAVE)
         self.fase.set(0)
         mensaje = {
             "m01": "Quédate de pie y de perfil hasta que aparezca «BAJA».",
-            "m03": "Coloca un pie delante del otro y espera a que aparezca «BAJA».",
-            "m04": "Quédate de pie y de frente hasta que aparezca «PASO LATERAL».",
-            "m05": "Acércate a la silla y quédate de pie, de perfil.",
+            "m02": "Quédate de pie y de frente hasta que aparezca «PASO LATERAL».",
+            "m03": "Acércate a la silla y quédate de pie, de perfil.",
         }.get(self.codigo(), "Empieza el ejercicio.")
         self.mostrar_estado("gris", mensaje)
         self.sincronizar_botones()
@@ -567,8 +621,7 @@ class Espejo:
         self.directo.terminar()
         self.estado = "correcto" if correcto else "finalizado"
         color = "verde" if correcto else "gris"
-        mensaje = "Ejercicio realizado correctamente\nPuedes realizar otro ejercicio" if correcto else "Ejercicio finalizado\nPuedes realizar otro ejercicio"
-        self.resultado.configure(text=mensaje, fg=COLORES[color], font=(FUENTE, 14, "bold"))
+        mensaje = "¡Correcto!" if correcto else "Ejercicio finalizado"
         self.mostrar_estado(color, mensaje)
         self.fase.set(100 if correcto else 0)
         self.ultima_respuesta = {"estado": color}
@@ -607,13 +660,13 @@ class Espejo:
                 self.vista_incorrecta_desde = None
                 if self.codigo() in CICLOS_FLEXION:
                     self.directo.actualizar_ciclo_flexion({}, ahora)
-                elif self.codigo() == "m07":
+                elif self.codigo() == "m05":
                     self.directo.actualizar_brazo_2d({}, ahora)
-                elif self.codigo() == "m06":
+                elif self.codigo() == "m04":
                     self.directo.actualizar_pierna_2d({}, ahora)
-                elif self.codigo() == "m08":
+                elif self.codigo() == "m06":
                     self.directo.actualizar_extension_2d({}, ahora)
-                elif self.codigo() == "m10":
+                elif self.codigo() == "m07":
                     self.directo.actualizar_escapular({}, {}, ahora)
                 else:
                     self.directo.actualizar_3d({}, ahora, pose_fiable=False)
@@ -652,7 +705,7 @@ class Espejo:
                 respuesta = {
                     "estado": "gris", "fase": 0., "completado": False,
                     "mensaje": ("Acércate a la silla y quédate de pie, de perfil."
-                                if codigo == "m05" else "Ponte de perfil y quédate de pie."),
+                                if codigo == "m03" else "Ponte de perfil y quédate de pie."),
                 }
             else:
                 respuesta = self.evaluar_vista(correccion, ahora)
@@ -678,11 +731,12 @@ class Espejo:
         self.programado = self.ventana.after(10, self.actualizar_video)
 
     def mostrar_fotograma(self, fotograma):
-        ancho = max(1, self.video.winfo_width())
+        ancho_total = self.video.winfo_width()
+        ancho = max(1, ancho_total - self.ancho_panel(ancho_total) - 22)
         alto = max(1, self.video.winfo_height())
         imagen = Image.fromarray(cv.cvtColor(fotograma, cv.COLOR_BGR2RGB))
-        # Ampliamos y recortamos solo la visualización, sin deformar la imagen.
-        imagen = ImageOps.fit(imagen, (ancho, alto), method=Image.Resampling.BILINEAR)
+        # Encaja el fotograma entero en la zona de cámara, con su proporción.
+        imagen = ImageOps.contain(imagen, (ancho, alto), method=Image.Resampling.BILINEAR)
         self.foto = ImageTk.PhotoImage(imagen)
         self.video.itemconfigure(self.video_img, image=self.foto)
 
@@ -704,7 +758,6 @@ class Espejo:
             self.programado = None
         if self.estado == "repeticion":
             self.directo.terminar()
-            self.resultado.configure(text="Sin evaluar · captura interrumpida", fg=SUAVE)
         if self.camara is not None:
             self.camara.release()
             self.camara = None
@@ -712,10 +765,10 @@ class Espejo:
             self.landmarker.close()
             self.landmarker = None
         self.estado = "apagada"
+        self.camara_fallida = True
         self.fase.set(0)
         self.ultima_respuesta = {}
         self.video.itemconfigure(self.video_img, image="")
-        self.video.itemconfigure(self.video_texto, text="Cámara apagada")
         self.video.itemconfigure(self.video_reloj, text="")
         self.video.itemconfigure(self.sombra_reloj, text="")
         self.foto = None

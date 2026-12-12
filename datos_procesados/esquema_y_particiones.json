@@ -3,15 +3,12 @@
   "eje_vertical": "Y positivo",
   "ejercicios": {
     "m01": "Sentadilla profunda",
-    "m02": "Paso sobre un obstáculo",
-    "m03": "Zancada en línea",
-    "m04": "Zancada lateral",
-    "m05": "Sentarse y levantarse",
-    "m06": "Elevación de pierna recta de pie",
-    "m07": "Elevación lateral del brazo",
-    "m08": "Extensión de hombro de pie",
-    "m09": "Rotación interna y externa del hombro",
-    "m10": "Elevación del brazo en el plano escapular"
+    "m02": "Zancada lateral",
+    "m03": "Sentarse y levantarse",
+    "m04": "Elevación de pierna recta de pie",
+    "m05": "Elevación lateral del brazo",
+    "m06": "Extensión de hombro de pie",
+    "m07": "Elevación del brazo hacia delante"
   },
   "articulaciones_en_orden": [
     "pelvis",
@@ -124,51 +121,34 @@
       "tronco_inclinacion_deg"
     ],
     "m02": [
-      "bilateral_max_cadera_flexion_geom_deg",
-      "bilateral_max_rodilla_flexion_deg",
-      "pies_diferencia_altura_rel",
-      "tronco_inclinacion_deg"
-    ],
-    "m03": [
-      "bilateral_max_rodilla_flexion_deg",
-      "bilateral_max_cadera_flexion_geom_deg",
-      "tronco_inclinacion_deg"
-    ],
-    "m04": [
       "bilateral_max_rodilla_flexion_deg",
       "pies_separacion_rel",
       "tronco_lateral_abs_deg"
     ],
-    "m05": [
+    "m03": [
       "bilateral_max_rodilla_flexion_deg",
       "bilateral_max_cadera_flexion_geom_deg",
       "tronco_inclinacion_deg",
       "bilateral_max_mano_altura_rel"
     ],
-    "m06": [
+    "m04": [
       "bilateral_max_cadera_flexion_geom_deg",
       "bilateral_max_rodilla_flexion_deg",
       "pies_diferencia_altura_rel",
       "tronco_inclinacion_deg"
     ],
-    "m07": [
+    "m05": [
       "bilateral_max_brazo_elevacion_deg",
       "tronco_lateral_abs_deg",
       "bilateral_max_codo_flexion_deg"
     ],
-    "m08": [
+    "m06": [
       "bilateral_max_brazo_elevacion_deg",
       "bilateral_min_brazo_profundidad_rel",
       "bilateral_max_brazo_profundidad_rel",
       "tronco_inclinacion_deg"
     ],
-    "m09": [
-      "bilateral_min_antebrazo_profundidad_rel",
-      "bilateral_max_antebrazo_profundidad_rel",
-      "bilateral_max_antebrazo_vertical_deg",
-      "bilateral_max_codo_flexion_deg"
-    ],
-    "m10": [
+    "m07": [
       "bilateral_max_brazo_elevacion_deg",
       "bilateral_max_brazo_lateral_rel",
       "bilateral_max_brazo_profundidad_rel",

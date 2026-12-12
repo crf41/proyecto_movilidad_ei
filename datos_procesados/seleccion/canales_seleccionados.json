@@ -5,43 +5,29 @@
       "tronco_lateral_abs_deg"
     ],
     "m02": [
-      "pies_diferencia_altura_rel"
-    ],
-    "m03": [
-      "bilateral_max_rodilla_flexion_deg",
-      "izq_rodilla_flexion_deg",
-      "der_rodilla_flexion_deg",
-      "tronco_lateral_abs_deg"
-    ],
-    "m04": [
       "bilateral_max_rodilla_flexion_deg",
       "tronco_lateral_abs_deg",
       "der_rodilla_flexion_deg",
       "tronco_inclinacion_deg"
     ],
-    "m05": [
+    "m03": [
       "tronco_inclinacion_deg",
       "bilateral_min_cadera_flexion_geom_deg",
       "tronco_lateral_abs_deg"
     ],
-    "m06": [
+    "m04": [
       "izq_cadera_flexion_geom_deg",
       "izq_rodilla_flexion_deg"
     ],
-    "m07": [
+    "m05": [
       "bilateral_max_brazo_elevacion_deg",
       "tronco_lateral_abs_deg"
     ],
-    "m08": [
+    "m06": [
       "bilateral_min_brazo_profundidad_rel",
       "der_brazo_profundidad_rel"
     ],
-    "m09": [
-      "bilateral_max_antebrazo_profundidad_rel",
-      "bilateral_max_brazo_elevacion_deg",
-      "tronco_inclinacion_deg"
-    ],
-    "m10": [
+    "m07": [
       "bilateral_max_brazo_elevacion_deg",
       "bilateral_max_brazo_profundidad_rel",
       "tronco_inclinacion_deg",
