@@ -1666,7 +1666,7 @@ class CicloFlexion:
         descenso = altura - self.reposo
         margen_reposo = 10. if lateral else 6.
         if not self.profundidad_alcanzada and de_pie and descenso < margen_reposo:
-            if self.codigo != "m03" and len(self.historial) >= 5:
+            if len(self.historial) >= 5:
                 self.recorrido_insuficiente = any(f["amplitud"] - self.reposo >= 8. for f in self.historial)
             if lateral:
                 # Abrir los pies puede empezar con las rodillas rectas
@@ -1709,6 +1709,8 @@ class EvaluadorDirecto(GeometriaOriginal):
         self.rechazo_geometria = False
         # La desviación de plano de M07 se cronometra por separado para cada brazo
         self.desde_fuera_del_plano = {lado: None for lado in IDS_2D}
+        self.desde_error_sostenido = {lado: None for lado in IDS_2D}
+        self.reposo_observado = {lado: False for lado in IDS_2D}
         if codigo in CICLOS_FLEXION:
             self.ciclos_flexion = {lado: CicloFlexion([], codigo, webcam=webcam) for lado in IDS_2D}
             self.rechazo_flexion_hasta = None
@@ -1808,6 +1810,36 @@ class EvaluadorDirecto(GeometriaOriginal):
         return self.actualizar_ciclo_flexion(pixeles, t)
 
     # Combina las indicaciones geométricas con el DTW y la persistencia en M04–M07
+    def _registrar_error_sostenido(self, lado, medidas, t, reposo):
+        """Registra errores geométricos sostenidos tras observar el reposo."""
+        if medidas is None:
+            self.reposo_observado[lado] = False
+            self.desde_error_sostenido[lado] = None
+            return
+
+        amplitud = medidas["amplitud"]
+        if abs(amplitud) <= reposo:
+            self.reposo_observado[lado] = True
+        _, _, flexion_maxima, tronco_maximo = LIMITES_CONJUNTOS[self.codigo]
+        minimo = {"m04": 19., "m05": 55., "m06": 6., "m07": 65.}[self.codigo]
+        direccion_incorrecta = self.codigo in ("m04", "m06") and amplitud < -minimo
+        plano_incorrecto = self.codigo == "m05" and medidas["diagonal"] > 45.
+        error = direccion_incorrecta or (
+            amplitud > minimo
+            and (medidas["flexion"] > flexion_maxima + 20.
+                 or (np.isfinite(medidas["tronco"]) and medidas["tronco"] > tronco_maximo + 15.)
+                 or plano_incorrecto)
+        )
+        if not self.reposo_observado[lado] or not error:
+            self.desde_error_sostenido[lado] = None
+            return
+
+        inicio = self.desde_error_sostenido[lado]
+        if inicio is None:
+            self.desde_error_sostenido[lado] = t
+        elif t - inicio >= .25:
+            self.rechazo_geometria = True
+
     def _paso(self,metodo,pix,mundo,t):
         if self.completado: return self._respuesta('verde','Ejercicio realizado correctamente',1.)
         p=self.hibrido; self.candidatos=[]
@@ -1825,6 +1857,8 @@ class EvaluadorDirecto(GeometriaOriginal):
         diagnostico = {} if mostrar_debug and self.codigo == "m07" else None
         requeridas = canales_obligatorios(self.codigo, p)
         reposo = {"m04": 10., "m05": 25., "m06": 6., "m07": 25.}[self.codigo]
+        # El rechazo geométrico añade evidencia para el veredicto; el verde sigue exigiendo DTW.
+        evaluar_errores = not p.get("calibrando")
         # Cada lado mantiene su propio historial y su propia ventana de postura sostenida
         for lado in IDS_2D:
             f=medidas_2d(self.codigo,pix,mundo,lado); hist=self.historial[lado]; cola=self.racha[lado]
@@ -1837,13 +1871,19 @@ class EvaluadorDirecto(GeometriaOriginal):
             if f is None or not all(np.isfinite(f[k]) for k in requeridas):
                 if hist and abs(hist[-1]["amplitud"]) > reposo:
                     movimiento_oculto = True
+                if evaluar_errores:
+                    self._registrar_error_sostenido(lado, None, t, reposo)
                 cola.clear(); self.desde_fuera_del_plano[lado] = None; continue
             pose_fiable=True
             siguiendo_movimiento |= abs(f["amplitud"]) > reposo
             if self.ultimo_valido[lado] is not None and t-self.ultimo_valido[lado]>.45:
                 hist.clear(); cola.clear()
                 self.desde_fuera_del_plano[lado] = None
+                if evaluar_errores:
+                    self._registrar_error_sostenido(lado, None, t, reposo)
             self.ultimo_valido[lado]=t
+            if evaluar_errores:
+                self._registrar_error_sostenido(lado, f, t, reposo)
             if abs(f['amplitud'])<=reposo:
                 if self.codigo == "m06":
                     if hist and abs(hist[-1]["amplitud"]) > reposo:
