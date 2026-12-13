@@ -1,33 +1,33 @@
 ﻿particion,codigo,n_canales,canales,estrategias,f1_validacion,precision_validacion,recall_validacion,elegida
-desarrollo,m01,3,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg,manual,0.723404255319149,0.6296296296296297,0.85,False
-desarrollo,m01,7,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,todos | hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,1,bilateral_max_rodilla_flexion_deg,hacia delante,0.6666666666666666,0.5714285714285714,0.8,False
-desarrollo,m01,1,bilateral_max_cadera_flexion_geom_deg,hacia delante,0.75,1.0,0.6,False
-desarrollo,m01,1,tronco_inclinacion_deg,hacia delante,0.6666666666666666,0.6363636363636364,0.7,False
-desarrollo,m01,1,bilateral_min_rodilla_flexion_deg,hacia delante,0.723404255319149,0.6296296296296297,0.85,False
-desarrollo,m01,1,bilateral_min_cadera_flexion_geom_deg,hacia delante,0.8947368421052632,0.9444444444444444,0.85,False
-desarrollo,m01,1,pies_separacion_rel,hacia delante,0.6666666666666666,0.5,1.0,False
-desarrollo,m01,1,tronco_lateral_abs_deg,hacia delante,0.7027027027027027,0.7647058823529411,0.65,False
-desarrollo,m01,2,bilateral_max_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.723404255319149,0.6296296296296297,0.85,False
-desarrollo,m01,2,bilateral_max_cadera_flexion_geom_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.8888888888888888,1.0,0.8,False
-desarrollo,m01,2,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.9230769230769231,0.9473684210526315,0.9,False
-desarrollo,m01,2,bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,2,bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel,hacia delante,0.6086956521739131,0.5384615384615384,0.7,False
-desarrollo,m01,2,bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.9473684210526315,1.0,0.9,True
-desarrollo,m01,3,bilateral_max_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.7555555555555555,0.68,0.85,False
-desarrollo,m01,3,bilateral_max_cadera_flexion_geom_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.8888888888888888,1.0,0.8,False
-desarrollo,m01,3,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.9230769230769231,0.9473684210526315,0.9,False
-desarrollo,m01,3,bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,3,bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.64,0.5333333333333333,0.8,False
-desarrollo,m01,4,bilateral_max_rodilla_flexion_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.7659574468085106,0.6666666666666666,0.9,False
-desarrollo,m01,4,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.918918918918919,1.0,0.85,False
-desarrollo,m01,4,tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,4,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6666666666666666,0.5714285714285714,0.8,False
-desarrollo,m01,5,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,5,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,5,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6808510638297872,0.5925925925925926,0.8,False
-desarrollo,m01,6,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
-desarrollo,m01,6,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6956521739130435,0.6153846153846154,0.8,False
+desarrollo,m05,3,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg,manual,0.723404255319149,0.6296296296296297,0.85,False
+desarrollo,m05,7,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,todos | hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,1,bilateral_max_rodilla_flexion_deg,hacia delante,0.6666666666666666,0.5714285714285714,0.8,False
+desarrollo,m05,1,bilateral_max_cadera_flexion_geom_deg,hacia delante,0.75,1.0,0.6,False
+desarrollo,m05,1,tronco_inclinacion_deg,hacia delante,0.6666666666666666,0.6363636363636364,0.7,False
+desarrollo,m05,1,bilateral_min_rodilla_flexion_deg,hacia delante,0.723404255319149,0.6296296296296297,0.85,False
+desarrollo,m05,1,bilateral_min_cadera_flexion_geom_deg,hacia delante,0.8947368421052632,0.9444444444444444,0.85,False
+desarrollo,m05,1,pies_separacion_rel,hacia delante,0.6666666666666666,0.5,1.0,False
+desarrollo,m05,1,tronco_lateral_abs_deg,hacia delante,0.7027027027027027,0.7647058823529411,0.65,False
+desarrollo,m05,2,bilateral_max_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.723404255319149,0.6296296296296297,0.85,False
+desarrollo,m05,2,bilateral_max_cadera_flexion_geom_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.8888888888888888,1.0,0.8,False
+desarrollo,m05,2,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.9230769230769231,0.9473684210526315,0.9,False
+desarrollo,m05,2,bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,2,bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel,hacia delante,0.6086956521739131,0.5384615384615384,0.7,False
+desarrollo,m05,2,bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.9473684210526315,1.0,0.9,True
+desarrollo,m05,3,bilateral_max_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.7555555555555555,0.68,0.85,False
+desarrollo,m05,3,bilateral_max_cadera_flexion_geom_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.8888888888888888,1.0,0.8,False
+desarrollo,m05,3,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.9230769230769231,0.9473684210526315,0.9,False
+desarrollo,m05,3,bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,3,bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.64,0.5333333333333333,0.8,False
+desarrollo,m05,4,bilateral_max_rodilla_flexion_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.7659574468085106,0.6666666666666666,0.9,False
+desarrollo,m05,4,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.918918918918919,1.0,0.85,False
+desarrollo,m05,4,tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,4,tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6666666666666666,0.5714285714285714,0.8,False
+desarrollo,m05,5,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,5,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,5,bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6808510638297872,0.5925925925925926,0.8,False
+desarrollo,m05,6,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_rodilla_flexion_deg | bilateral_min_cadera_flexion_geom_deg | tronco_lateral_abs_deg,hacia delante,0.75,0.6428571428571429,0.9,False
+desarrollo,m05,6,bilateral_max_rodilla_flexion_deg | bilateral_max_cadera_flexion_geom_deg | tronco_inclinacion_deg | bilateral_min_cadera_flexion_geom_deg | pies_separacion_rel | tronco_lateral_abs_deg,hacia delante,0.6956521739130435,0.6153846153846154,0.8,False
 desarrollo,m02,3,bilateral_max_rodilla_flexion_deg | pies_separacion_rel | tronco_lateral_abs_deg,manual,0.6666666666666666,0.5,1.0,False
 desarrollo,m02,6,bilateral_max_rodilla_flexion_deg | pies_separacion_rel | tronco_lateral_abs_deg | izq_rodilla_flexion_deg | der_rodilla_flexion_deg | tronco_inclinacion_deg,todos | hacia delante,0.6666666666666666,0.5,1.0,False
 desarrollo,m02,1,bilateral_max_rodilla_flexion_deg,hacia delante,0.6909090909090909,0.5428571428571428,0.95,False
@@ -125,61 +125,61 @@ desarrollo,m04,7,bilateral_max_cadera_flexion_geom_deg | pies_diferencia_altura_
 desarrollo,m04,7,bilateral_max_cadera_flexion_geom_deg | pies_diferencia_altura_rel | tronco_inclinacion_deg | izq_cadera_flexion_geom_deg | izq_rodilla_flexion_deg | der_rodilla_flexion_deg | tronco_lateral_abs_deg,hacia delante,0.4666666666666667,0.7,0.35,False
 desarrollo,m04,8,bilateral_max_cadera_flexion_geom_deg | bilateral_max_rodilla_flexion_deg | pies_diferencia_altura_rel | tronco_inclinacion_deg | izq_cadera_flexion_geom_deg | der_cadera_flexion_geom_deg | izq_rodilla_flexion_deg | tronco_lateral_abs_deg,hacia delante,0.6060606060606061,0.7692307692307693,0.5,False
 desarrollo,m04,8,bilateral_max_cadera_flexion_geom_deg | pies_diferencia_altura_rel | tronco_inclinacion_deg | izq_cadera_flexion_geom_deg | der_cadera_flexion_geom_deg | izq_rodilla_flexion_deg | der_rodilla_flexion_deg | tronco_lateral_abs_deg,hacia delante,0.6060606060606061,0.7692307692307693,0.5,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg,manual | hacia delante,0.9523809523809523,0.9090909090909091,1.0,False
-desarrollo,m05,10,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,todos | hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,1,bilateral_max_brazo_elevacion_deg,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
-desarrollo,m05,1,tronco_lateral_abs_deg,hacia delante,0.7017543859649122,0.5405405405405406,1.0,False
-desarrollo,m05,1,bilateral_max_codo_flexion_deg,hacia delante,0.6666666666666666,0.5,1.0,False
-desarrollo,m05,1,izq_brazo_elevacion_deg,hacia delante,0.7317073170731707,0.7142857142857143,0.75,False
-desarrollo,m05,1,der_brazo_elevacion_deg,hacia delante,0.9473684210526315,1.0,0.9,False
-desarrollo,m05,1,bilateral_max_brazo_lateral_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
-desarrollo,m05,1,bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
-desarrollo,m05,1,tronco_inclinacion_deg,hacia delante,0.9302325581395349,0.8695652173913043,1.0,False
-desarrollo,m05,1,bilateral_min_brazo_profundidad_rel,hacia delante,0.6440677966101694,0.48717948717948717,0.95,False
-desarrollo,m05,1,bilateral_max_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5135135135135135,0.95,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg,hacia delante,1.0,1.0,1.0,True
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | bilateral_max_codo_flexion_deg,hacia delante,0.9523809523809523,0.9090909090909091,1.0,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | izq_brazo_elevacion_deg,hacia delante,0.8888888888888888,1.0,0.8,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5,1.0,False
-desarrollo,m05,2,bilateral_max_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | izq_brazo_elevacion_deg,hacia delante,0.8571428571428571,1.0,0.75,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5,1.0,False
-desarrollo,m05,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8163265306122449,0.6896551724137931,1.0,False
-desarrollo,m05,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,0.8235294117647058,1.0,0.7,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8163265306122449,0.6896551724137931,1.0,False
-desarrollo,m05,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,0.8571428571428571,1.0,0.75,False
-desarrollo,m05,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.851063829787234,0.7407407407407407,1.0,False
-desarrollo,m05,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg,hacia delante,0.8571428571428571,1.0,0.75,False
-desarrollo,m05,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel | tronco_inclinacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8695652173913043,0.7692307692307693,1.0,False
-desarrollo,m05,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
-desarrollo,m05,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,hacia delante,0.9090909090909091,0.8333333333333334,1.0,False
-desarrollo,m05,9,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,0.9743589743589743,1.0,0.95,False
-desarrollo,m05,9,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg,manual | hacia delante,0.9523809523809523,0.9090909090909091,1.0,False
+desarrollo,m01,10,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,todos | hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,1,bilateral_max_brazo_elevacion_deg,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
+desarrollo,m01,1,tronco_lateral_abs_deg,hacia delante,0.7017543859649122,0.5405405405405406,1.0,False
+desarrollo,m01,1,bilateral_max_codo_flexion_deg,hacia delante,0.6666666666666666,0.5,1.0,False
+desarrollo,m01,1,izq_brazo_elevacion_deg,hacia delante,0.7317073170731707,0.7142857142857143,0.75,False
+desarrollo,m01,1,der_brazo_elevacion_deg,hacia delante,0.9473684210526315,1.0,0.9,False
+desarrollo,m01,1,bilateral_max_brazo_lateral_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
+desarrollo,m01,1,bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
+desarrollo,m01,1,tronco_inclinacion_deg,hacia delante,0.9302325581395349,0.8695652173913043,1.0,False
+desarrollo,m01,1,bilateral_min_brazo_profundidad_rel,hacia delante,0.6440677966101694,0.48717948717948717,0.95,False
+desarrollo,m01,1,bilateral_max_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5135135135135135,0.95,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg,hacia delante,1.0,1.0,1.0,True
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | bilateral_max_codo_flexion_deg,hacia delante,0.9523809523809523,0.9090909090909091,1.0,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | izq_brazo_elevacion_deg,hacia delante,0.8888888888888888,1.0,0.8,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5,1.0,False
+desarrollo,m01,2,bilateral_max_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | izq_brazo_elevacion_deg,hacia delante,0.8571428571428571,1.0,0.75,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_mano_altura_rel,hacia delante,0.975609756097561,0.9523809523809523,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.6666666666666666,0.5,1.0,False
+desarrollo,m01,3,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8163265306122449,0.6896551724137931,1.0,False
+desarrollo,m01,4,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,0.8235294117647058,1.0,0.7,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8163265306122449,0.6896551724137931,1.0,False
+desarrollo,m01,5,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel,hacia delante,0.8571428571428571,1.0,0.75,False
+desarrollo,m01,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.851063829787234,0.7407407407407407,1.0,False
+desarrollo,m01,6,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg,hacia delante,0.8571428571428571,1.0,0.75,False
+desarrollo,m01,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel | tronco_inclinacion_deg,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel,hacia delante,0.8695652173913043,0.7692307692307693,1.0,False
+desarrollo,m01,7,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
+desarrollo,m01,8,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,hacia delante,0.9090909090909091,0.8333333333333334,1.0,False
+desarrollo,m01,9,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | bilateral_max_mano_altura_rel | tronco_inclinacion_deg | bilateral_max_brazo_profundidad_rel,hacia delante,0.9743589743589743,1.0,0.95,False
+desarrollo,m01,9,bilateral_max_brazo_elevacion_deg | tronco_lateral_abs_deg | bilateral_max_codo_flexion_deg | izq_brazo_elevacion_deg | der_brazo_elevacion_deg | bilateral_max_brazo_lateral_rel | tronco_inclinacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel,hacia delante,1.0,1.0,1.0,False
 desarrollo,m06,4,bilateral_max_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel | tronco_inclinacion_deg,manual,0.8260869565217391,0.7307692307692307,0.95,False
 desarrollo,m06,8,bilateral_max_brazo_elevacion_deg | bilateral_min_brazo_profundidad_rel | bilateral_max_brazo_profundidad_rel | tronco_inclinacion_deg | izq_brazo_profundidad_rel | der_brazo_profundidad_rel | bilateral_max_codo_flexion_deg | tronco_lateral_abs_deg,todos | hacia delante,0.8260869565217391,0.7307692307692307,0.95,False
 desarrollo,m06,1,bilateral_max_brazo_elevacion_deg,hacia delante,0.6785714285714286,0.5277777777777778,0.95,False

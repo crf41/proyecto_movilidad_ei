@@ -2,11 +2,11 @@
   "fps": 30,
   "eje_vertical": "Y positivo",
   "ejercicios": {
-    "m01": "Sentadilla profunda",
+    "m01": "Elevación lateral del brazo",
     "m02": "Zancada lateral",
     "m03": "Sentarse y levantarse",
     "m04": "Elevación de pierna recta de pie",
-    "m05": "Elevación lateral del brazo",
+    "m05": "Sentadilla profunda",
     "m06": "Extensión de hombro de pie",
     "m07": "Elevación del brazo hacia delante"
   },
@@ -116,9 +116,9 @@
   ],
   "canales_dtw_por_ejercicio": {
     "m01": [
-      "bilateral_max_rodilla_flexion_deg",
-      "bilateral_max_cadera_flexion_geom_deg",
-      "tronco_inclinacion_deg"
+      "bilateral_max_brazo_elevacion_deg",
+      "tronco_lateral_abs_deg",
+      "bilateral_max_codo_flexion_deg"
     ],
     "m02": [
       "bilateral_max_rodilla_flexion_deg",
@@ -138,9 +138,9 @@
       "tronco_inclinacion_deg"
     ],
     "m05": [
-      "bilateral_max_brazo_elevacion_deg",
-      "tronco_lateral_abs_deg",
-      "bilateral_max_codo_flexion_deg"
+      "bilateral_max_rodilla_flexion_deg",
+      "bilateral_max_cadera_flexion_geom_deg",
+      "tronco_inclinacion_deg"
     ],
     "m06": [
       "bilateral_max_brazo_elevacion_deg",

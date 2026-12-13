@@ -25,25 +25,25 @@ MODELO_POSE = RAIZ / "pose_landmarker_lite.task"
 # Aquí se relaciona el identificador de cada ejercicio con el nombre que ve el usuario
 # Los códigos de ejercicio son los mismos que en el modelo de movilidad
 EJERCICIOS = {
-    "m01": "Sentadilla profunda",
+    "m05": "Sentadilla profunda",
     "m02": "Zancada lateral",
     "m03": "Sentarse y levantarse",
     "m04": "Elevación de pierna recta de pie",
-    "m05": "Elevación lateral del brazo",
+    "m01": "Elevación lateral del brazo",
     "m06": "Extensión de hombro de pie",
     "m07": "Elevación del brazo hacia delante",
 }
 
 # Ejercicios que se deben realizar de lado (o perfil) respecto a la cámara
-EJERCICIOS_DE_PERFIL = {"m01", "m03", "m04", "m06"}
+EJERCICIOS_DE_PERFIL = {"m05", "m03", "m04", "m06"}
 
 # Intrucciones que se muestran al usuario para cada ejercicio
 INSTRUCCIONES = {
-    "m01": "Pulsa Listo y cuando aparezca «BAJA», baja de forma controlada en la sentadilla. Vuelve a ponerte de pie cuando aparezca «SUBE».",
+    "m05": "Pulsa Listo y cuando aparezca «BAJA», baja de forma controlada en la sentadilla. Vuelve a ponerte de pie cuando aparezca «SUBE».",
     "m02": "Pulsa Listo y cuando aparezca «PASO LATERAL», da un paso hacia un lado y flexiona esa rodilla. Vuelve al centro cuando se indique.",
     "m03": "Pulsa Listo y acércate a la silla. Quédate de pie, de perfil y con el cuerpo entero visible. Cuando aparezca «SIÉNTATE», baja despacio a la silla y levántate.",
     "m04": "Con todo el cuerpo visible y la rodilla recta, eleva una pierna hacia delante y mantén la postura unos segundos",
-    "m05": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
+    "m01": "Eleva un brazo hacia el lado aproximadamente hasta la altura del hombro, con el codo extendido y sin inclinar el tronco. Mantén el brazo elevado un instante.",
     "m06": "De perfil eleva un poco el brazo visible hacia atrás. Mantén el codo recto y el tronco erguido. Mantén la postura un segundo.",
     "m07": "Eleva el brazo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal. Mantén el codo recto un instante.",
 }
@@ -189,7 +189,7 @@ def observacion_espejo(pose, ancho, alto, codigo):
             pixeles[i] = (round((1 - p.x) * (ancho - 1)), round(p.y * (alto - 1)))
 
     mundo = {}
-    if codigo in ("m02", "m05", "m07") and pose.pose_world_landmarks:
+    if codigo in ("m02", "m01", "m07") and pose.pose_world_landmarks:
         indices_mundo = (23, 24, 25, 26, 27, 28) if codigo == "m02" else (11, 12, 13, 14, 15, 16)
         for i in indices_mundo:
             p = pose.pose_world_landmarks[0][i]
@@ -340,7 +340,11 @@ class Espejo:
         self.args = argumentos
         self.asistente = AsistenteMovilidad.desde_json(argumentos.modelo)
         self.directo = EvaluadorDirecto(self.asistente.modelos, permanencia=.35)
-        self.opciones = [f"{i.upper()} · {nombre}" for i, nombre in EJERCICIOS.items() if i in ACTIVOS_DTW and i in self.asistente.modelos and self.asistente.modelos[i].get("hibrido_2d", {}).get("habilitado")]
+        self.opciones = []
+        for codigo, nombre in sorted(EJERCICIOS.items()):
+            modelo = self.asistente.modelos.get(codigo, {})
+            if codigo in ACTIVOS_DTW and modelo.get("hibrido_2d", {}).get("habilitado"):
+                self.opciones.append(f"{codigo.upper()} · {nombre}")
         if not self.opciones:
             raise ValueError("Ninguno de los ejercicios tiene calibración DTW válida. Revisa la tabla de validación del notebook y comprueba que has generado el nuevo modelo JSON.")
 
@@ -575,7 +579,7 @@ class Espejo:
         self.boton_repeticion.configure(text="Finalizar ejercicio" if self.estado == "repeticion" else "Listo")
         self.colocar_mensajes()
 
-    # Devuelve el identificador (m01, m02...) del ejercicio seleccionado
+    # Devuelve el código del ejercicio seleccionado.
     def codigo(self):
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
@@ -663,7 +667,7 @@ class Espejo:
         self.ultima_respuesta = {}
         self.fase.set(0)
         mensaje = {
-            "m01": "Quédate de pie y de perfil hasta que aparezca «BAJA».",
+            "m05": "Quédate de pie y de perfil hasta que aparezca «BAJA».",
             "m02": "Quédate de pie y de frente hasta que aparezca «PASO LATERAL».",
             "m03": "Acércate a la silla y quédate de pie, de perfil.",
         }.get(self.codigo(), "Empieza el ejercicio.")
@@ -720,7 +724,7 @@ class Espejo:
                 self.vista_incorrecta_desde = None
                 if self.codigo() in CICLOS_FLEXION:
                     self.directo.actualizar_ciclo_flexion({}, ahora)
-                elif self.codigo() == "m05":
+                elif self.codigo() == "m01":
                     self.directo.actualizar_brazo_2d({}, ahora)
                 elif self.codigo() == "m04":
                     self.directo.actualizar_pierna_2d({}, ahora)

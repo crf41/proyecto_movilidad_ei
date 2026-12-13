@@ -1,8 +1,8 @@
 codigo,ejercicio,repeticiones,evaluadas,cobertura,sin evaluar,F1,Precision,Recall
-m01,Sentadilla profunda,40,11,0.275,0.725,1.0,1.0,1.0
+m05,Sentadilla profunda,40,11,0.275,0.725,1.0,1.0,1.0
 m02,Zancada lateral,40,15,0.375,0.625,0.2857142857142857,0.16666666666666666,1.0
 m03,Sentarse y levantarse,40,8,0.2,0.8,1.0,1.0,1.0
 m04,Elevación de pierna recta de pie,40,23,0.575,0.42500000000000004,0.5714285714285714,0.5,0.6666666666666666
-m05,Elevación lateral del brazo,40,0,0.0,1.0,,,
+m01,Elevación lateral del brazo,40,0,0.0,1.0,,,
 m06,Extensión de hombro de pie,40,29,0.725,0.275,0.14285714285714285,0.2,0.1111111111111111
 m07,Elevación del brazo hacia delante,40,12,0.3,0.7,0.5,1.0,0.3333333333333333

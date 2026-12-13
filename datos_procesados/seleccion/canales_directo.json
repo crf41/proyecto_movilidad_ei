@@ -18,7 +18,7 @@
     ]
   },
   "canales": {
-    "m01": [
+    "m05": [
       "bilateral_max_rodilla_flexion_deg",
       "bilateral_max_cadera_flexion_geom_deg",
       "tronco_lateral_abs_deg"
@@ -39,7 +39,7 @@
       "der_cadera_flexion_geom_deg",
       "izq_cadera_flexion_geom_deg"
     ],
-    "m05": [
+    "m01": [
       "bilateral_max_brazo_elevacion_deg"
     ],
     "m06": [

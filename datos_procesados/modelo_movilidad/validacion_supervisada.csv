@@ -1,8 +1,8 @@
 codigo,ejercicio,habilitado,representacion,ventanas_train,correctas_val,incorrectas_val,correctas_sensibilidad,incorrectas_sensibilidad,fraccion_recorrido,margen_control,umbral_verde,umbral_rojo,motivo
-m01,Sentadilla profunda,True,resumen,940,1.0,0.0,0.7999999999999999,0.049999999999999996,0.75,2.0,0.21562449027762773,0.875,
+m05,Sentadilla profunda,True,resumen,940,1.0,0.0,0.7999999999999999,0.049999999999999996,0.75,2.0,0.21562449027762773,0.875,
 m02,Zancada lateral,True,resumen,931,0.95,0.05,0.43333333333333335,0.08333333333333333,0.45,2.0,0.06658564690394153,0.65,
 m03,Sentarse y levantarse,True,resumen,113,0.65,0.15,0.3833333333333333,0.11666666666666665,0.45,3.0,0.4132059372844362,0.8999999999999999,
 m04,Elevación de pierna recta de pie,True,resumen,782,0.3,0.2,0.13333333333333333,0.09999999999999999,0.45,2.0,0.1353782808009566,0.7,
-m05,Elevación lateral del brazo,True,resumen,951,1.0,0.05,0.22000000000000003,0.04,0.45,2.0,0.502183041950796,0.95,
+m01,Elevación lateral del brazo,True,resumen,951,1.0,0.05,0.22000000000000003,0.04,0.45,2.0,0.502183041950796,0.95,
 m06,Extensión de hombro de pie,True,resumen,913,1.0,0.1,0.9,0.08333333333333333,0.45,3.0,0.475,0.95,
 m07,Elevación del brazo hacia delante,True,resumen,958,1.0,0.25,0.38,0.12,0.75,2.0,0.85,0.9299999999999999,

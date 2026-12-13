@@ -1,6 +1,6 @@
 {
   "canales_dtw_por_ejercicio": {
-    "m01": [
+    "m05": [
       "bilateral_min_cadera_flexion_geom_deg",
       "tronco_lateral_abs_deg"
     ],
@@ -19,7 +19,7 @@
       "izq_cadera_flexion_geom_deg",
       "izq_rodilla_flexion_deg"
     ],
-    "m05": [
+    "m01": [
       "bilateral_max_brazo_elevacion_deg",
       "tronco_lateral_abs_deg"
     ],
