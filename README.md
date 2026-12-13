@@ -83,5 +83,5 @@ Si se recuperan los archivos de la fuente original, se deben usar las posiciones
 
 ## Referencias
 
-- Vakanski et al. (2018). *A Data Set of Human Body Movements for Physical Rehabilitation Exercises*. [UI-PRMD](https://doi.org/10.3390/data3010002).
+- Vakanski et al. (2018). *A Data Set of Human Body Movements for Physical Rehabilitation Exercises*. [UI-PRMD](https://zenodo.org/records/23104965).
 - Sakoe y Chiba (1978). *Dynamic Programming Algorithm Optimization for Spoken Word Recognition*. [DTW](https://doi.org/10.1109/TASSP.1978.1163055).
