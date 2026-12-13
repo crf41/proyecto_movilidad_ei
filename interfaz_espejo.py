@@ -1,24 +1,29 @@
-"""Interfaz local del espejo. Ejecuta python interfaz_espejo.py --help."""
+"""Interfaz local del espejo. 
+Ejecuta python interfaz_espejo.py --help."""
 
 import argparse
 from pathlib import Path
 import time
 import tkinter as tk
 from tkinter import messagebox
-
 import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
-
 from asistente_movilidad import (
-    ACTIVOS_DTW, CICLOS_FLEXION, AsistenteMovilidad, EvaluadorDirecto,
-    actualizar_espejo, pose_evaluable,
+    ACTIVOS_DTW, CICLOS_FLEXION, 
+    AsistenteMovilidad, 
+    EvaluadorDirecto,
+    actualizar_espejo, 
+    pose_evaluable,
 )
 
+# Rutas relativas a la carpeta del proyecto, para no depender del directorio desde el que se ejecute
 RAIZ = Path(__file__).resolve().parent
 MODELO_PROYECTO = RAIZ / "datos_procesados" / "modelo_movilidad" / "modelo_movilidad.json"
 MODELO_POSE = RAIZ / "pose_landmarker_lite.task"
 
+# Aquí se relaciona el identificador de cada ejercicio con el nombre que ve el usuario
+# Los códigos de ejercicio son los mismos que en el modelo de movilidad
 EJERCICIOS = {
     "m01": "Sentadilla profunda",
     "m02": "Zancada lateral",
@@ -29,8 +34,10 @@ EJERCICIOS = {
     "m07": "Elevación del brazo hacia delante",
 }
 
+# Ejercicios que se deben realizar de lado (o perfil) respecto a la cámara
 EJERCICIOS_DE_PERFIL = {"m01", "m03", "m04", "m06"}
 
+# Intrucciones que se muestran al usuario para cada ejercicio
 INSTRUCCIONES = {
     "m01": "Pulsa Listo y cuando aparezca «BAJA», baja de forma controlada en la sentadilla. Vuelve a ponerte de pie cuando aparezca «SUBE».",
     "m02": "Pulsa Listo y cuando aparezca «PASO LATERAL», da un paso hacia un lado y flexiona esa rodilla. Vuelve al centro cuando se indique.",
@@ -41,21 +48,27 @@ INSTRUCCIONES = {
     "m07": "Eleva el brazo hacia delante hasta la altura del hombro. Puedes hacerlo en diagonal. Mantén el codo recto un instante.",
 }
 
+# Añade a cada instrucción la orientación que debe tener la persona respecto a la cámara
 INSTRUCCIONES = {
     codigo: f"{'PONTE DE PERFIL' if codigo in EJERCICIOS_DE_PERFIL else 'PONTE DE FRENTE'}\n{texto}"
     for codigo, texto in INSTRUCCIONES.items()
 }
 
+# Índices de las articulaciones (puntos) que devuelve MediaPipe y su nombre interno
 ARTICULACIONES_MP = {
     11: "hombro_izq", 12: "hombro_der", 13: "codo_izq", 14: "codo_der",
     15: "mano_izq", 16: "mano_der", 23: "cadera_izq", 24: "cadera_der",
     25: "rodilla_izq", 26: "rodilla_der", 27: "tobillo_izq", 28: "tobillo_der",
 }
+
+# Pares de articulaciones que forman los segmentos del esqueleto que se dibujan en pantalla
 TRONCO = ((11, 12), (11, 23), (12, 24), (23, 24))
 BRAZOS = {11: ((11, 13), (13, 15)), 12: ((12, 14), (14, 16))}
 PIERNAS = {27: ((23, 25), (25, 27)), 28: ((24, 26), (26, 28))}
 ENLACES = TRONCO + BRAZOS[11] + BRAZOS[12] + PIERNAS[27] + PIERNAS[28]
 
+# Colores de la interfaz y del esqueleto dibujado sobre la cámara
+# Son los estados de evaluación: gris (neutral), verde (correcto), rojo (incorrecto + corrección)
 COLORES = {"gris": "#b2c5d6", "verde": "#86edd1", "rojo": "#ff9d9a"}
 COLOR_VIDEO = {estado: tuple(bytes.fromhex(color[1:])[::-1]) for estado, color in COLORES.items()}
 FONDO = "#08131f"
@@ -65,10 +78,12 @@ BORDE = "#345265"
 TEXTO = "#f4f9ff"
 SUAVE = "#c2d4e4"
 ACENTO = "#9ce9d9"
+# Confianza mínima de MediaPipe para considerar fiable una articulación
 UMBRAL_VISIBILIDAD = .55
 FUENTE = "Segoe UI"
 
 
+# Comprueba qu un punto detectado tiene suficiente confianza y coordenadas válidas
 def visible(punto, comprobar_limites=False):
     confianza = getattr(punto, "visibility", None)
     if confianza is None or confianza < UMBRAL_VISIBILIDAD:
@@ -78,11 +93,13 @@ def visible(punto, comprobar_limites=False):
     return not comprobar_limites or (0 <= punto.x <= 1 and 0 <= punto.y <= 1)
 
 
+# Construye la matriz de cámara a partir del ancho, alto y campo de visión horizontal
 def matriz_camara(ancho, alto, fov):
     focal = ancho / (2 * np.tan(np.deg2rad(fov / 2)))
     return np.array([[focal, 0, (ancho - 1) / 2], [0, focal, (alto - 1) / 2], [0, 0, 1]])
 
 
+# Ajusta la pose 3D del modelo a la cámara usando correspondencias entre puntos 3D y píxeles
 def situar_en_camara(puntos, imagen, ancho, alto, fov):
     """Estima un marco fijo a partir de correspondencias 3D y 2D de la webcam."""
     if len(puntos) < 6:
@@ -111,6 +128,7 @@ def situar_en_camara(puntos, imagen, ancho, alto, fov):
     return {ids[j]: en_camara[j] for j in validos.ravel()}
 
 
+# Convierte la salida de MediaPipe en coordenadas de píxeles (2D) y puntos 3D para evaluar movimientos
 def adaptar_pose(resultado, ancho, alto, fov, usa_traslacion):
     """Devuelve píxeles para dibujar y 3D para el motor de movilidad."""
     if not resultado.pose_landmarks:
@@ -130,12 +148,14 @@ def adaptar_pose(resultado, ancho, alto, fov, usa_traslacion):
         i: np.array([mundo[i].x, mundo[i].y, mundo[i].z])
         for i in pixeles if visible(mundo[i])
     }
+    # En los casos que hace falta, se estima la posición de la persona respecto a la cámara
     if usa_traslacion:
         crudos = situar_en_camara(crudos, imagen, ancho, alto, fov)
         if crudos is None:
             return pixeles, {}
 
     puntos = {ARTICULACIONES_MP[i]: v * (1., -1., -1.) for i, v in crudos.items()}
+    # Calcula los puntos centrales que MediaPipe no devuelve directamente
     for centro, izq, der in (
         ("pecho", "hombro_izq", "hombro_der"), ("pelvis", "cadera_izq", "cadera_der"),
     ):
@@ -149,10 +169,12 @@ ARTICULACIONES_BRAZO = (11, 12, 13, 14, 15, 16, 23, 24)
 ARTICULACIONES_PERFIL = (0, 7, 8, 29, 30, 31, 32)
 
 
+# Selecciona solo las articulaciones que se necesitan para evaluar el ejercicio y que son visibles en la imagen
 def observacion_espejo(pose, ancho, alto, codigo):
     """Devuelve las articulaciones visibles que usa el evaluador del espejo."""
     if not pose.pose_landmarks:
         return {}, {}
+    # La selección de articulaciones depende del ejercicio, porque algunos se hacen de perfil y otros de frente
     if codigo in CICLOS_FLEXION or codigo == "m04":
         indices = ARTICULACIONES_PERFIL + (11, 12, 23, 24, 25, 26, 27, 28)
     elif codigo == "m06":
@@ -176,6 +198,7 @@ def observacion_espejo(pose, ancho, alto, codigo):
     return pixeles, mundo
 
 
+# Calcula la orientación lateral del tronco combinando hombros y caderas
 def eje_orientacion(pose):
     """Estima el eje lateral horizontal del tronco cuando es visible."""
     if not pose.pose_landmarks or not pose.pose_world_landmarks:
@@ -197,12 +220,14 @@ def eje_orientacion(pose):
             ejes.append(eje / longitud)
     if not ejes:
         return None
+    # Si hombros y caderas apuntan en direcciones distintas, la estimación no es fiable
     if len(ejes) == 2 and np.dot(ejes[0], ejes[1]) < .65:
         return None
 
     return np.mean(ejes, axis=0)
 
 
+# Indica si la orientación del cuerpo no coincide con la que se pide para el ejercicio y da instrucciones de corrección
 def correccion_orientacion(pose, codigo):
     """Indica una vista incompatible cuando el eje del cuerpo es fiable."""
     eje = eje_orientacion(pose)
@@ -214,7 +239,7 @@ def correccion_orientacion(pose, codigo):
             if codigo == "m06":
                 return "Ponte de perfil y mira hacia la derecha de la imagen del espejo."
             return "Ponte de perfil. Gira el cuerpo para que la cámara te vea desde el lado."
-        # En la imagen reflejada, un eje hacia +Z corresponde a mirar a la izquierda.
+        # En la imagen reflejada, un eje hacia +Z corresponde a mirar a la izquierda
         if codigo == "m06" and z >= .86:
             return "Gira al otro lado. Mira hacia la derecha de la imagen del espejo."
     elif x <= .48:
@@ -222,6 +247,7 @@ def correccion_orientacion(pose, codigo):
     return None
 
 
+# Comprueba si la persona está de perfil, y usa la cara como alternativa si los hombros no son visibles
 def perfil_para_flexion(pose):
     eje = eje_orientacion(pose)
     if eje is not None:
@@ -229,8 +255,8 @@ def perfil_para_flexion(pose):
     if not pose.pose_landmarks:
         return False
 
-    # De perfil puede quedar oculto un hombro. En ese caso basta la cara
-    # de lado cuando la nariz y una oreja se distinguen con claridad.
+    # De perfil puede quedar oculto un hombro. En ese caso se usa la cara
+    # de lado cuando la nariz y una oreja se distinguen con claridad
     imagen = pose.pose_landmarks[0]
     nariz = imagen[0]
     if nariz.visibility < .55 or not (0 <= nariz.x <= 1 and 0 <= nariz.y <= 1):
@@ -243,6 +269,7 @@ def perfil_para_flexion(pose):
     return bool(indicios) and (len(orejas) == 1 or all(d * indicios[0] > 0 for d in orejas))
 
 
+# Devuelve los segmentos del esqueleto que se deben destacar en rojo para hacer la corrección
 def zona_visible(zona, puntos):
     if zona == "tronco":
         return TRONCO
@@ -251,10 +278,9 @@ def zona_visible(zona, puntos):
     if zona == "rodilla_elevada":
         lados = [i for i in PIERNAS if ARTICULACIONES_MP[i] in puntos]
         return PIERNAS[max(lados, key=lambda i: puntos[ARTICULACIONES_MP[i]][1])] if lados else ()
+    # Para el codo elevado mira qué brazo está más levantado respecto al tronco
     if zona == "codo_elevado":
-        lados = [
-            i for i in BRAZOS if all(ARTICULACIONES_MP[j] in puntos for j in BRAZOS[i][0])
-        ]
+        lados = [i for i in BRAZOS if all(ARTICULACIONES_MP[j] in puntos for j in BRAZOS[i][0])]
         if not lados or not {"pelvis", "pecho"}.issubset(puntos):
             return ()
         torso = puntos["pelvis"] - puntos["pecho"]
@@ -269,6 +295,7 @@ def zona_visible(zona, puntos):
     return ()
 
 
+# Dibuja las articulaciones y los segmentos sobre la imagen reflejada de la cámara
 def dibujar_esqueleto(fotograma, pixeles, estado, zona, puntos):
     destacados = zona_visible(zona, puntos) if estado == "rojo" else ()
     color = COLOR_VIDEO.get(estado, COLOR_VIDEO["gris"])
@@ -283,6 +310,7 @@ def dibujar_esqueleto(fotograma, pixeles, estado, zona, puntos):
     return fotograma
 
 
+# Clase que dibuja un texto con sombra sobre la cámara, sin fondo, para que se lea bien
 class TextoSobreEspejo:
     """Texto sin fondo, con sombra para que se lea sobre la cámara."""
     def __init__(self, canvas, text="", fg=TEXTO, font=(FUENTE, 16, "bold")):
@@ -304,7 +332,9 @@ class TextoSobreEspejo:
         self.canvas.coords(self.item, x, y)
 
 
+# Controla la interfaz, la cámara, ña detección de pose y la evaluación de los ejercicios
 class Espejo:
+    # Inicializa la ventana, la cámara y el modelo de movilidad
     def __init__(self, ventana, argumentos):
         self.ventana = ventana
         self.args = argumentos
@@ -314,6 +344,7 @@ class Espejo:
         if not self.opciones:
             raise ValueError("Ninguno de los ejercicios tiene calibración DTW válida. Revisa la tabla de validación del notebook y comprueba que has generado el nuevo modelo JSON.")
 
+        # Recursos y variables que describen el estado actual de la aplicación
         self.camara = None
         self.landmarker = None
         self.programado = None
@@ -343,6 +374,8 @@ class Espejo:
             pass
         self.ventana.attributes("-fullscreen", True)
 
+    # Crea los elementos de la interfaz y los coloca en la ventana
+    # (El lienzo del video, el panel lateral, los botones y los textos sobre la cámara)
     def crear_interfaz(self):
         self.video = tk.Canvas(self.ventana, bg=FONDO, highlightthickness=0)
         self.video.pack(fill="both", expand=True)
@@ -385,6 +418,7 @@ class Espejo:
         self.barra_progreso = self.video.create_rectangle(0, 0, 0, 0, fill=ACENTO, outline="")
         self.fase.trace_add("write", lambda *_: self.actualizar_progreso())
 
+    # Construye un botón con el estilo de la interfaz y lo devuelve
     def boton(self, texto, accion):
         return tk.Button(
             self.ventana, text=texto, command=accion, font=(FUENTE, -25, "bold"),
@@ -393,12 +427,14 @@ class Espejo:
             highlightthickness=2, highlightbackground=PANEL, highlightcolor=TEXTO,
         )
 
+    # Ajusta las coordenadas de un polígono para dibujar un panel con esquinas redondas
     def situar_panel(self, item, x1, y1, x2, y2, radio=22):
         r = min(radio, (x2-x1)/2, (y2-y1)/2)
         self.video.coords(item, x1+r, y1, x2-r, y1, x2, y1, x2, y1+r,
                           x2, y2-r, x2, y2, x2-r, y2, x1+r, y2,
                           x1, y2, x1, y2-r, x1, y1+r, x1, y1)
 
+    # Muestra u oculta el texto principal con sus sombra
     def mostrar_texto(self, etiqueta, visible):
         for item in (etiqueta.item, etiqueta.sombra):
             self.video.itemconfigure(item, state="normal" if visible else "hidden")
@@ -410,6 +446,7 @@ class Espejo:
     def ancho_panel(ancho):
         return min(540, max(365, int(ancho * .34)))
 
+    # Adapta tamaños de letra y botones al tamaño actual de la ventana
     def ajustar_tipografia(self, ancho, alto, ancho_panel, ancho_camara):
         tamano = (ancho, alto)
         if tamano == self.tamano_canvas:
@@ -432,6 +469,7 @@ class Espejo:
         for boton in self.botones_ejercicio:
             boton.configure(font=fuente(22, 19, 28), wraplength=ancho_panel - 70)
 
+    # Recalcula la distribucuón de los elementos según el estado y dimensiones de la pantalla
     def colocar_mensajes(self):
         ancho, alto = self.video.winfo_width(), self.video.winfo_height()
         if ancho <= 1 or alto <= 1:
@@ -468,8 +506,8 @@ class Espejo:
             limite = y_boton - self.boton_repeticion.winfo_reqheight() - 22
             if lista:
                 grupo = ((self.instrucciones, 14), (self.orientacion, 16), (self.titulo_ejercicio, 0))
-                # Centra el conjunto entre el borde superior y el botón. El
-                # alto real incluye las líneas envueltas para cada ejercicio.
+                # Centra el conjunto entre el borde superior y el botón
+                # El alto real incluye las líneas envueltas para cada ejercicio
                 alturas = []
                 for etiqueta, margen in grupo:
                     caja = self.video.bbox(etiqueta.item, etiqueta.sombra)
@@ -492,7 +530,7 @@ class Espejo:
             fin_titulo = alto*.19
             if caja:
                 # Deja el título completo por debajo del botón de salir
-                # antes de colocar la lista de ejercicios bajo el mensaje.
+                # antes de colocar la lista de ejercicios bajo el mensaje
                 if caja[1] < 72:
                     self.aviso.colocar(x, fin_titulo + 72 - caja[1])
                     caja = self.video.bbox(self.aviso.item, self.aviso.sombra)
@@ -508,11 +546,13 @@ class Espejo:
             self.video.itemconfigure(item, state="normal" if en_curso else "hidden")
         self.actualizar_progreso()
 
+    # Actualiza la longitud de la barra según el porcentaje del ejercicio que se haya completado
     def actualizar_progreso(self):
         x1,y1,x2,y2 = self.video.coords(self.fondo_progreso)
         fraccion = max(0., min(1., self.fase.get() / 100.))
         self.video.coords(self.barra_progreso, x1, y1, x1 + (x2-x1)*fraccion, y2)
 
+    # Actualiza el mensaje, su color y la señal central evitando que se repita el mismo texto en la misma situación
     def mostrar_estado(self, estado, mensaje, senal_central=""):
         central = senal_central if self.estado == "repeticion" else ""
         visible = self.estado, estado, mensaje, central
@@ -524,6 +564,7 @@ class Espejo:
         self.aviso.configure(text=mensaje, fg=COLORES[estado] if estado != "gris" else TEXTO)
         self.colocar_mensajes()
 
+    # Hace visibles solo los controles permitidos en el estado actual
     def sincronizar_botones(self):
         if self.estado not in ("seleccion", "correcto", "finalizado"):
             self.selector.place_forget()
@@ -534,16 +575,20 @@ class Espejo:
         self.boton_repeticion.configure(text="Finalizar ejercicio" if self.estado == "repeticion" else "Listo")
         self.colocar_mensajes()
 
+    # Devuelve el identificador (m01, m02...) del ejercicio seleccionado
     def codigo(self):
         return self.ejercicio.get().split(" · ", 1)[0].lower()
 
+    # Indica si esta interzad tiene que ajustar la posición 3D respecto a la cámara
     def usa_traslacion(self):
         return False
 
+    # Guarda la selección y actualiza las intrucciones del ejercicio
     def seleccionar_ejercicio(self, opcion):
         self.ejercicio.set(opcion)
         self.cambiar_ejercicio(None)
 
+    # Reinicia el progreso y prepara la pantalla de instrucciones para el nuevo ejercicio
     def cambiar_ejercicio(self, _evento):
         self.fase.set(0)
         self.ultima_respuesta = {}
@@ -556,9 +601,11 @@ class Espejo:
         self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
         self.sincronizar_botones()
 
+    # Carga MediaPipe, inicia la cámara y programa el procesamiento periódico de imágenes
     def abrir_camara(self):
         if self.camara is not None:
             return
+        # El archivo .task contiene el modelo de MediaPipe necesario para detectar el cuerpo
         if not self.args.pose.is_file():
             self.detener_camara()
             self.mostrar_estado("rojo", "No se encuentra el modelo de pose.")
@@ -570,6 +617,7 @@ class Espejo:
         self.mostrar_estado("gris", "Iniciando la cámara…")
         try:
             import mediapipe as mp
+            # Se configura el detector en modo vídeo para procesar fotogramas con marcas de tiempo
             opciones = mp.tasks.vision.PoseLandmarkerOptions(
                 base_options=mp.tasks.BaseOptions(model_asset_path=str(self.args.pose)),
                 running_mode=mp.tasks.vision.RunningMode.VIDEO,
@@ -596,6 +644,7 @@ class Espejo:
         self.sincronizar_botones()
         self.programado = self.ventana.after(10, self.actualizar_video)
 
+    # La barra espaciadora o el botón permiten empezar o acabar la repetición
     def conmutar_repeticion(self, evento=None):
         if evento is not None and evento.widget.winfo_class() in ("TCombobox", "Button"):
             return None
@@ -605,6 +654,7 @@ class Espejo:
             self.iniciar_repeticion(time.monotonic())
         return "break"
 
+    # Reinicia la evaluación del ejercicio y pasa al estado de ejecución del ejercicio
     def iniciar_repeticion(self, _ahora):
         self.directo.iniciar(self.codigo())
         self.vista_incorrecta_desde = None
@@ -620,6 +670,7 @@ class Espejo:
         self.mostrar_estado("gris", mensaje)
         self.sincronizar_botones()
 
+    # Cierra la evaluación y muestra si el ejercicio se ha completado correctamente o no
     def terminar_repeticion(self, correcto=False):
         self.directo.terminar()
         self.estado = "correcto" if correcto else "finalizado"
@@ -630,6 +681,7 @@ class Espejo:
         self.ultima_respuesta = {"estado": color}
         self.sincronizar_botones()
 
+    # Evita que se reaccione si hay cambios de orientación momentáneos y confierma si el error continúa
     def evaluar_vista(self, correccion, ahora, fiable=True):
         if not correccion:
             self.vista_incorrecta_desde = None
@@ -640,7 +692,7 @@ class Espejo:
             self.vista_incorrecta_desde = ahora
         confirmada = ahora - self.vista_incorrecta_desde >= .25
         if confirmada and not self.vista_incorrecta_confirmada:
-            # La trayectoria posterior debe empezar con el nuevo encuadre.
+            # La trayectoria posterior debe empezar con el nuevo encuadre
             self.directo.iniciar(self.codigo())
             self.vista_incorrecta_confirmada = True
         rojo = confirmada and fiable and self.codigo() not in CICLOS_FLEXION
@@ -652,12 +704,15 @@ class Espejo:
             "completado": False,
         }
 
+    # El bucle principal:
+    # captura un fotograma, detecta la pose, evalúa y refresca la interfaz
     def actualizar_video(self):
         self.programado = None
         if self.camara is None:
             return
         ok, fotograma = self.camara.read()
         ahora = time.monotonic()
+        # Si no llega un fotograma, se informa al evaluador de que no hay observaciones disponibles
         if not ok:
             self.video.itemconfigure(self.video_img, image="")
             self.fallos += 1
@@ -686,7 +741,9 @@ class Espejo:
 
         self.fallos = 0
         alto, ancho = fotograma.shape[:2]
+        # OpenCV usa BGR, pero MediaPipe espera imágenes en RGB
         rgb = cv.cvtColor(fotograma, cv.COLOR_BGR2RGB)
+        # MediaPipe necesita marcas de tiempo crecientes para el modeo video
         tiempo_ms = max(round(ahora * 1000), self.ultimo_timestamp + 1)
         self.ultimo_timestamp = tiempo_ms
         imagen = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
@@ -699,6 +756,7 @@ class Espejo:
             messagebox.showerror("Detección de pose", str(error))
             return
 
+        # Durante una repetición se comprueba la orientación y se ejecuta el evaluador
         if self.estado == "repeticion":
             codigo = self.codigo()
             correccion = correccion_orientacion(pose, codigo)
@@ -717,6 +775,7 @@ class Espejo:
             else:
                 fiable = not correccion or pose_evaluable(codigo, visibles, mundo, self.directo.hibrido)
                 respuesta = self.evaluar_vista(correccion, ahora, fiable)
+            # Los ejercicios calibrados con DTW usan el evaluador híbrido, y el resto usa la evaluación 3D
             if codigo in ACTIVOS_DTW:
                 if respuesta is None:
                     respuesta = actualizar_espejo(self.directo, codigo, visibles, mundo, ahora)
@@ -731,33 +790,36 @@ class Espejo:
         elif self.estado == "lista":
             self.mostrar_estado("gris", "Lee las instrucciones y pulsa Listo.")
 
+        # Se refleja la imagen para que el usuario se vea como en un espejo, y se dibuja el esqueleto sobre ella
         espejo = cv.flip(fotograma, 1)
         color_esqueleto = self.ultima_respuesta.get("estado", "gris")
         if self.estado == "correcto":
             codigo = self.codigo()
             visibles, mundo = observacion_espejo(pose, ancho, alto, codigo)
-            if not pose_evaluable(codigo, visibles, mundo, self.directo.hibrido,
-                                   lado=self.directo.lado_aceptado):
+            if not pose_evaluable(codigo, visibles, mundo, self.directo.hibrido, lado=self.directo.lado_aceptado):
                 color_esqueleto = "gris"
         dibujar_esqueleto(espejo, pixeles, color_esqueleto, self.ultima_respuesta.get("zona"), puntos)
         self.mostrar_fotograma(espejo)
         self.programado = self.ventana.after(10, self.actualizar_video)
 
+    # Convierte el fotograma de OpenCV a una imagen compatible con Tkinter y la ajusta al espacio
     def mostrar_fotograma(self, fotograma):
         ancho_total = self.video.winfo_width()
         ancho = max(1, ancho_total - self.ancho_panel(ancho_total) - 22)
         alto = max(1, self.video.winfo_height())
         imagen = Image.fromarray(cv.cvtColor(fotograma, cv.COLOR_BGR2RGB))
-        # Encaja el fotograma entero en la zona de cámara, con su proporción.
+        # Encaja el fotograma entero en la zona de cámara, con su proporción
         imagen = ImageOps.contain(imagen, (ancho, alto), method=Image.Resampling.BILINEAR)
         self.foto = ImageTk.PhotoImage(imagen)
         self.video.itemconfigure(self.video_img, image=self.foto)
 
+    # Alterna entre pantalla completa y ventana normal (F11)
     def conmutar_pantalla_completa(self, _evento=None):
         self.pantalla_completa = not self.pantalla_completa
         self.ventana.attributes("-fullscreen", self.pantalla_completa)
         return "break"
 
+    # Sale de pantalla completa al pulsar Escape
     def salir_pantalla_completa(self, _evento=None):
         if self.pantalla_completa:
             self.pantalla_completa = False
@@ -765,6 +827,7 @@ class Espejo:
             return "break"
         return None
 
+    # Cancela tareas pendientes y libera los recursos de la cámara y de MediaPipe
     def detener_camara(self):
         if self.programado is not None:
             self.ventana.after_cancel(self.programado)
@@ -787,12 +850,15 @@ class Espejo:
         self.foto = None
         self.sincronizar_botones()
 
+    # Libera los recursos antes de cerrar la ventana principal
     def cerrar(self):
         self.detener_camara()
         self.ventana.destroy()
 
 
+# Punto de entrada del programa: procesa argumentos, valida rutas y arranca el bucle de Tkinter
 def main():
+    # Parámetros opcionales para elegir cámara, modelos y campo de visión
     parser = argparse.ArgumentParser(description="Interfaz local del asistente de movilidad.")
     parser.add_argument("--camara", type=int, default=0, help="Índice de cámara. Normalmente 0 o 1.")
     parser.add_argument("--modelo", type=Path, default=MODELO_PROYECTO, help="JSON generado por el notebook de ajuste.")
